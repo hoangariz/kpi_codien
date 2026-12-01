@@ -409,30 +409,57 @@ export default function CodinhPage() {
           </span>
         </div>
 
-        <button
-          onClick={() => {
-            window.history.pushState({}, '', '/thuhoithietbi');
-            window.dispatchEvent(new PopStateEvent('popstate'));
-          }}
-          className="btn"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            background: '#ef4444',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '6px',
-            padding: '5px 14px',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease',
-            boxShadow: '0 2px 6px rgba(239, 68, 68, 0.25)',
-          }}
-        >
-          <RotateCcw size={13} /> Xem Danh Sách Thu Hồi Thiết Bị →
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => {
+              window.history.pushState({}, '', '/thuhoithietbi');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }}
+            className="btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: '#ef4444',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '5px 14px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+              boxShadow: '0 2px 6px rgba(239, 68, 68, 0.25)',
+            }}
+          >
+            <RotateCcw size={13} /> Xem Danh Sách Thu Hồi Thiết Bị →
+          </button>
+
+          <button
+            onClick={() => {
+              window.history.pushState({}, '', '/tonghopthietbi');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }}
+            className="btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: '#059669',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '5px 14px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+              boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)',
+            }}
+          >
+            🔍 Tổng Hợp Danh Sách Thiết Bị →
+          </button>
+        </div>
       </div>
 
       {/* 1. Category Selector Cards */}
