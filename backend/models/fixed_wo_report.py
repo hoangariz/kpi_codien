@@ -10,6 +10,7 @@ class FixedWoReport(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(255), nullable=False, index=True)
     description = Column(Text, nullable=True)
+    icon = Column(String(100), nullable=True)
     # Vị trí hiển thị trên Dashboard: 'nhatram' (3. Báo Cáo Nhà Trạm) | 'codien' (2. Báo Cáo Cơ Điện) | 'overview' (1. Tổng Quan) | 'all' (Tất cả)
     dashboard_view = Column(String(50), default="nhatram", nullable=False)
     sort_order = Column(Integer, default=0, nullable=False)

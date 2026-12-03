@@ -56,6 +56,7 @@ class FixedWoBreakdownItem(BaseModel):
 class FixedWoReportCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    icon: Optional[str] = None
     dashboard_view: Optional[str] = "nhatram"  # "nhatram" | "codien" | "overview" | "all"
     sort_order: Optional[int] = 0
     is_priority: Optional[bool] = False
@@ -67,6 +68,7 @@ class FixedWoReportCreate(BaseModel):
 class FixedWoReportUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    icon: Optional[str] = None
     dashboard_view: Optional[str] = None
     sort_order: Optional[int] = None
     is_priority: Optional[bool] = None
@@ -83,6 +85,7 @@ class FixedWoReportResponse(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    icon: Optional[str] = None
     dashboard_view: str = "nhatram"
     sort_order: int = 0
     is_priority: bool = False
@@ -111,6 +114,7 @@ class FixedWoStatsResponse(BaseModel):
     report_id: int
     name: str
     description: Optional[str] = None
+    icon: Optional[str] = None
     active_month: str
     total_wos: int = 0
     matched_wos: int = 0

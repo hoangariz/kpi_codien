@@ -63,6 +63,10 @@ def auto_migrate_db():
             "ALTER TABLE device_recalls ADD COLUMN user_thanh_ly VARCHAR(50)",
             "ALTER TABLE device_recalls ADD COLUMN tinh VARCHAR(50)",
             "ALTER TABLE quick_links ADD COLUMN created_by VARCHAR(100)",
+            "ALTER TABLE report_sub_categories ADD COLUMN icon VARCHAR(100)",
+            "ALTER TABLE report_sub_categories ADD COLUMN dashboard_view VARCHAR(50)",
+            "ALTER TABLE report_sub_categories ADD COLUMN is_priority BOOLEAN",
+            "ALTER TABLE fixed_wo_reports ADD COLUMN icon VARCHAR(100)",
         ]:
             try:
                 conn.execute(text(col_def))

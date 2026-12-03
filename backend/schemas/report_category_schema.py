@@ -27,8 +27,11 @@ class ReportSubCategoryBase(BaseModel):
     name: str
     keyword: str
     description: Optional[str] = None
+    icon: Optional[str] = None
     sort_order: Optional[int] = 0
     is_standalone_table: Optional[bool] = False
+    dashboard_view: Optional[str] = None
+    is_priority: Optional[bool] = None
 
 
 class ReportSubCategoryCreate(ReportSubCategoryBase):
@@ -39,8 +42,11 @@ class ReportSubCategoryUpdate(BaseModel):
     name: Optional[str] = None
     keyword: Optional[str] = None
     description: Optional[str] = None
+    icon: Optional[str] = None
     sort_order: Optional[int] = None
     is_standalone_table: Optional[bool] = None
+    dashboard_view: Optional[str] = None
+    is_priority: Optional[bool] = None
 
 
 class ReportSubCategoryResponse(ReportSubCategoryBase):

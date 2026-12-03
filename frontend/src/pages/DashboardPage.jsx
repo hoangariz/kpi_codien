@@ -583,6 +583,7 @@ export default function DashboardPage() {
                   id: selectedCodienCard.reportId,
                   name: fixedWoStats?.name || selectedCodienCard.title || 'Báo Cáo Cố Định WO',
                   loai_cong_viec: fixedWoStats?.name || selectedCodienCard.title || 'Báo Cáo Cố Định WO',
+                  icon: fixedWoStats?.icon || selectedCodienCard.customBadge || null,
                   sub_categories: [],
                 }}
                 maintSpecial={fixedWoStats}
@@ -677,6 +678,7 @@ export default function DashboardPage() {
                   id: selectedNhaTramCard.reportId,
                   name: fixedWoStats?.name || selectedNhaTramCard.title || 'Báo Cáo Cố Định WO Nhà Trạm',
                   loai_cong_viec: fixedWoStats?.name || selectedNhaTramCard.title || 'Báo Cáo Cố Định WO Nhà Trạm',
+                  icon: fixedWoStats?.icon || selectedNhaTramCard.customBadge || null,
                   sub_categories: [],
                 }}
                 maintSpecial={fixedWoStats}

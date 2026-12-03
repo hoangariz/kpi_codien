@@ -1,11 +1,8 @@
 import React from 'react';
 import { 
-  Wrench, 
   Calendar, 
-  Layers,
   Filter,
-  ArrowLeft,
-  ThumbsUp
+  ArrowLeft
 } from 'lucide-react';
 import MaintenanceSpreadsheetTable from '../MaintenanceSpreadsheetTable';
 
@@ -48,9 +45,16 @@ export default function DynamicCategoryReport({
     const def = (activeCategory?.sub_categories || []).find(d => d.id === s.id);
     return {
       ...s,
+      icon: s.icon ?? def?.icon ?? null,
+      dashboard_view: s.dashboard_view ?? def?.dashboard_view ?? null,
       is_standalone_table: s.is_standalone_table ?? def?.is_standalone_table ?? false
     };
   });
+
+  const activeSubObj = activeSubCategoryFilter !== 'parent'
+    ? subCategoriesList.find(s => String(s.id) === String(activeSubCategoryFilter))
+    : null;
+  const headerCustomIcon = (activeSubObj?.icon || activeCategory?.icon || '').trim() || null;
 
   const categoryTitle = activeCategory?.name || maintSpecial?.target_task_type || 'Báo Cáo';
 
@@ -84,26 +88,25 @@ export default function DynamicCategoryReport({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap', marginBottom: subCategoriesList.length > 0 ? '14px' : '0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(2, 132, 199, 0.12)',
-              color: 'var(--brand-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Wrench size={20} />
-            </div>
-
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '3px' }}>
+                {headerCustomIcon && (
+                  <span style={{
+                    padding: '2px 9px',
+                    borderRadius: '6px',
+                    background: 'var(--bg-tertiary)',
+                    border: '1px solid var(--border-color)',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)'
+                  }}>
+                    {headerCustomIcon}
+                  </span>
+                )}
                 <strong style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                   {categoryTitle}
                 </strong>
-                <span className="badge badge-success" style={{ gap: '4px', fontSize: '0.78rem', padding: '2px 9px', fontWeight: 700 }}>
+                <span className="badge badge-info" style={{ gap: '4px', fontSize: '0.78rem', padding: '2px 9px', fontWeight: 700 }}>
                   <Calendar size={12} /> {formatMonthDisplay(maintSpecial?.active_month)}
                 </span>
               </div>
@@ -221,10 +224,7 @@ export default function DynamicCategoryReport({
             {/* Tab: Each Sub-Category */}
             {subCategoriesList.map((sub) => {
               const isSelected = activeSubCategoryFilter === String(sub.id);
-              const icon = sub.keyword === 'CONDITIONER' ? '❄️' :
-                           sub.keyword === 'GENERATOR' ? '⚡' :
-                           sub.keyword === 'VENTILATION' ? '🌀' :
-                           sub.is_other ? '📦' : '🔧';
+              const customSubIcon = (sub.icon || '').trim();
               return (
                 <button
                   key={sub.id}
@@ -239,19 +239,13 @@ export default function DynamicCategoryReport({
                     cursor: 'pointer',
                     border: isSelected 
                       ? '1.5px solid var(--brand-primary)' 
-                      : sub.is_standalone_table 
-                        ? '1.5px solid rgba(16, 185, 129, 0.4)' 
-                        : '1px solid var(--border-color)',
+                      : '1px solid var(--border-color)',
                     background: isSelected 
                       ? 'var(--brand-primary)' 
-                      : sub.is_standalone_table 
-                        ? 'rgba(16, 185, 129, 0.08)' 
-                        : 'var(--bg-tertiary)',
+                      : 'var(--bg-tertiary)',
                     color: isSelected 
                       ? '#ffffff' 
-                      : sub.is_standalone_table 
-                        ? 'var(--success-dark)' 
-                        : 'var(--text-secondary)',
+                      : 'var(--text-secondary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
@@ -259,24 +253,7 @@ export default function DynamicCategoryReport({
                     transition: 'all 0.15s ease'
                   }}
                 >
-                  <span>{icon} {sub.name}</span>
-                  {sub.is_standalone_table && !isSelected && (
-                    <span 
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        color: 'var(--success-dark)',
-                        padding: '2px 5px',
-                        borderRadius: '6px',
-                        lineHeight: 1
-                      }}
-                      title="Bảng độc lập"
-                    >
-                      <ThumbsUp size={11} />
-                    </span>
-                  )}
+                  <span>{customSubIcon ? `${customSubIcon} ${sub.name}` : sub.name}</span>
                   <span style={{
                     padding: '1px 6px',
                     borderRadius: '10px',
@@ -338,21 +315,11 @@ export default function DynamicCategoryReport({
       {subCategoriesList.length > 0 && activeSubCategoryFilter !== 'parent' && (() => {
         const selectedSub = subCategoriesList.find(s => String(s.id) === String(activeSubCategoryFilter));
         if (!selectedSub) return null;
-        const icon = selectedSub.keyword === 'CONDITIONER' ? '❄️ ' :
-                     selectedSub.keyword === 'GENERATOR' ? '⚡ ' :
-                     selectedSub.keyword === 'VENTILATION' ? '🌀 ' :
-                     selectedSub.is_other ? '📦 ' : '🔧 ';
-
+        const customIcon = (selectedSub.icon || '').trim();
         const isStandalone = Boolean(selectedSub.is_standalone_table);
-        const titleText = isStandalone 
-          ? `${icon}BẢNG ĐỘC LẬP: ${selectedSub.name.toUpperCase()}`
-          : `${icon}BẢNG CON: ${selectedSub.name}`;
-        const badgeTitle = isStandalone
-          ? 'BẢNG ĐỘC LẬP'
-          : (selectedSub.is_other ? (selectedSub.name ? selectedSub.name.toUpperCase() : 'BẢNG KHÁC') : `TỪ KHÓA: ${selectedSub.keyword}`);
-        const badgeColor = isStandalone
-          ? 'badge-success'
-          : (selectedSub.is_other ? 'badge-neutral' : 'badge-primary');
+        const titleText = customIcon ? `${customIcon} ${selectedSub.name}` : selectedSub.name;
+        const badgeTitle = customIcon || (selectedSub.is_other ? (selectedSub.name ? selectedSub.name.toUpperCase() : 'BẢNG KHÁC') : `TỪ KHÓA: ${selectedSub.keyword}`);
+        const badgeColor = selectedSub.is_other ? 'badge-neutral' : 'badge-primary';
 
         return (
           <div>

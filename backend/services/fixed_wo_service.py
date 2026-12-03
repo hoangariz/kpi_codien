@@ -145,6 +145,7 @@ def create_fixed_wo_report(db: Session, data: FixedWoReportCreate) -> FixedWoRep
     report = FixedWoReport(
         name=name,
         description=data.description.strip() if data.description else None,
+        icon=data.icon.strip() if data.icon and data.icon.strip() else None,
         dashboard_view=d_view,
         sort_order=data.sort_order if data.sort_order is not None else 0,
         is_priority=bool(data.is_priority),
@@ -186,6 +187,8 @@ def update_fixed_wo_report(db: Session, report_id: int, data: FixedWoReportUpdat
         report.name = data.name.strip()
     if data.description is not None:
         report.description = data.description.strip() if data.description else None
+    if data.icon is not None:
+        report.icon = data.icon.strip() if data.icon.strip() else None
     if data.dashboard_view is not None:
         report.dashboard_view = data.dashboard_view.strip()
     if data.sort_order is not None:
@@ -355,6 +358,7 @@ def get_fixed_wo_reports(db: Session) -> List[Dict[str, Any]]:
             "id": r.id,
             "name": r.name,
             "description": r.description,
+            "icon": getattr(r, "icon", None),
             "dashboard_view": getattr(r, "dashboard_view", "nhatram") or "nhatram",
             "sort_order": getattr(r, "sort_order", 0) or 0,
             "is_priority": bool(getattr(r, "is_priority", False)),
@@ -1268,6 +1272,7 @@ def get_fixed_wo_stats(
         "report_id": report.id,
         "name": report.name,
         "description": report.description,
+        "icon": getattr(report, "icon", None),
         "active_month": active_month,
         "total_wos": total_wos,
         "matched_wos": matched_count,

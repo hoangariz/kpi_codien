@@ -32,8 +32,11 @@ def export_system_config(db: Session) -> Dict[str, Any]:
                 "name": sc.name,
                 "keyword": sc.keyword,
                 "description": sc.description,
+                "icon": getattr(sc, "icon", None),
                 "sort_order": sc.sort_order,
                 "is_standalone_table": sc.is_standalone_table,
+                "dashboard_view": getattr(sc, "dashboard_view", None),
+                "is_priority": getattr(sc, "is_priority", None),
             }
             for sc in c.sub_categories
         ]
@@ -62,6 +65,7 @@ def export_system_config(db: Session) -> Dict[str, Any]:
         fixed_reports.append({
             "name": r.name,
             "description": r.description,
+            "icon": getattr(r, "icon", None),
             "dashboard_view": r.dashboard_view,
             "sort_order": r.sort_order,
             "is_priority": r.is_priority,

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  CheckCircle2, 
   ChevronDown, 
   ChevronUp,
-  ThumbsUp,
   LayoutGrid,
   Table
 } from 'lucide-react';
@@ -45,46 +43,49 @@ export default function ReportSelectorCards({
     return view === mode;
   };
 
-  const matchingCategories = (categories || []).filter(cat => 
-    isMatchMode(cat, mode === 'nhatram' ? 'nhatram' : 'codien')
-  );
-
   const matchingFixedWoReports = (fixedWoReports || []).filter(rep => 
     rep.report_type !== 'all_wo_hth' && rep.name !== 'All-Wo-HTH' && isMatchMode(rep, 'nhatram')
   );
 
-  // 1. Process matching categories
-  matchingCategories.forEach(cat => {
-    // 1a. Category Card (Clean, NO "Tổng hợp" text, NO "🏛️" icon)
-    const isParentSelected = selectedCard?.type === 'category_parent' && selectedCard?.categoryId === cat.id;
-    const parentSum = (isParentSelected && liveMaintSummary?.total != null)
-      ? liveMaintSummary
-      : (cat.summary || { total: 0, closed: 0, pending: 0, overdue: 0, completion_rate: 0 });
+  // 1. Process matching parent categories & ALL standalone sub-categories (with their own dashboard_view)
+  (categories || []).forEach(cat => {
+    const catMatches = isMatchMode(cat, mode === 'nhatram' ? 'nhatram' : 'codien');
 
-    cards.push({
-      id: `cat-${cat.id}-parent`,
-      type: 'category_parent',
-      categoryId: cat.id,
-      category: cat,
-      title: cat.name,
-      sortOrder: cat.sort_order ?? 0,
-      isPriority: Boolean(cat.is_priority),
-      isAllWo: false,
-      isStandalone: false,
-      badge: null,
-      icon: null,
-      summary: parentSum,
-      isSelected: isParentSelected
-    });
+    if (catMatches) {
+      const isParentSelected = selectedCard?.type === 'category_parent' && selectedCard?.categoryId === cat.id;
+      const parentSum = (isParentSelected && liveMaintSummary?.total != null)
+        ? liveMaintSummary
+        : (cat.summary || { total: 0, closed: 0, pending: 0, overdue: 0, completion_rate: 0 });
 
-    // 1b. Standalone Sub-Category Cards (Mỗi Bảng Độc Lập là 1 Card mới với icon like)
+      cards.push({
+        id: `cat-${cat.id}-parent`,
+        type: 'category_parent',
+        categoryId: cat.id,
+        category: cat,
+        title: cat.name,
+        sortOrder: cat.sort_order ?? 0,
+        isPriority: Boolean(cat.is_priority),
+        isAllWo: false,
+        isStandalone: false,
+        customBadge: (cat.icon || '').trim() || null,
+        summary: parentSum,
+        isSelected: isParentSelected
+      });
+    }
+
+    // 1b. Standalone Sub-Category Cards (Hiển thị theo vị trí dashboard_view riêng của đầu việc con nếu có, fallback theo đầu việc mẹ)
     (cat.sub_categories || []).forEach(sub => {
       if (sub.is_standalone_table) {
+        const subView = (sub.dashboard_view && sub.dashboard_view.trim())
+          ? sub.dashboard_view.trim()
+          : (cat.dashboard_view || (mode === 'nhatram' ? 'nhatram' : 'codien'));
+        const subMatches = subView === 'all' || subView === mode;
+        if (!subMatches) return;
+
         const isSubSelected = selectedCard?.type === 'category_sub' && selectedCard?.categoryId === cat.id && selectedCard?.subId === sub.id;
-        const subIcon = sub.keyword === 'CONDITIONER' ? '❄️ ' :
-                        sub.keyword === 'GENERATOR' ? '⚡ ' :
-                        sub.keyword === 'VENTILATION' ? '🌀 ' :
-                        sub.is_other ? '📦 ' : '🔧 ';
+        const subPriority = (sub.is_priority !== null && sub.is_priority !== undefined)
+          ? Boolean(sub.is_priority)
+          : Boolean(cat.is_priority);
 
         cards.push({
           id: `cat-${cat.id}-sub-${sub.id}`,
@@ -93,13 +94,12 @@ export default function ReportSelectorCards({
           category: cat,
           subId: sub.id,
           subCategory: sub,
-          title: `${subIcon}${sub.name}`,
-          sortOrder: (cat.sort_order ?? 0) * 100 + (sub.sort_order ?? 0),
-          isPriority: Boolean(cat.is_priority),
+          title: sub.name,
+          sortOrder: sub.sort_order ?? 0,
+          isPriority: subPriority,
           isAllWo: false,
           isStandalone: true,
-          badge: null,
-          badgeType: null,
+          customBadge: (sub.icon || '').trim() || null,
           summary: sub.summary || { total: 0, closed: 0, pending: 0, overdue: 0, completion_rate: 0 },
           isSelected: isSubSelected
         });
@@ -123,8 +123,7 @@ export default function ReportSelectorCards({
       sortOrder: rep.sort_order ?? 0,
       isPriority: Boolean(rep.is_priority),
       isAllWo: false,
-      badge: 'CỐ ĐỊNH WO',
-      badgeType: 'badge-warning',
+      customBadge: (rep.icon || '').trim() || null,
       summary: repSum,
       isSelected: isFixedSelected
     });
@@ -189,13 +188,11 @@ export default function ReportSelectorCards({
         onClick={() => onSelectCard && onSelectCard(card)}
         style={{
           cursor: 'pointer',
-          padding: '13px 15px',
-          borderRadius: 'var(--radius-lg)',
+          padding: '10px 12px',
+          borderRadius: 'var(--radius-md)',
           border: card.isSelected 
             ? '2px solid var(--brand-primary)' 
-            : card.isStandalone 
-              ? '1.5px solid rgba(16, 185, 129, 0.45)' 
-              : '1px solid var(--border-color)',
+            : '1px solid var(--border-color)',
           background: card.isSelected 
             ? 'var(--brand-light)' 
             : 'var(--bg-secondary)',
@@ -207,74 +204,47 @@ export default function ReportSelectorCards({
           flexDirection: 'column',
           justifyContent: 'space-between',
           position: 'relative',
-          minHeight: '130px'
+          gap: '6px'
         }}
       >
         <div>
-          {/* Header badge & Total count */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', minHeight: '22px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {(card.isSelected || card.customBadge) && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginBottom: '4px' }}>
               {card.isSelected ? (
                 <span 
                   className="badge badge-primary"
-                  style={{ gap: '4px', fontWeight: 800, fontSize: '0.72rem', padding: '2px 8px' }}
+                  style={{ fontWeight: 800, fontSize: '0.68rem', padding: '1px 7px' }}
                 >
-                  <CheckCircle2 size={12} /> Đang Xem
+                  Đang Xem
                 </span>
               ) : null}
 
-              {card.badge ? (
+              {card.customBadge ? (
                 <span 
-                  className={`badge ${card.badgeType}`}
-                  style={{ gap: '4px', fontWeight: 800, fontSize: '0.72rem', padding: '2px 8px' }}
-                >
-                  {card.badge}
-                </span>
-              ) : null}
-
-              {card.isPriority && (
-                <span 
-                  className="badge badge-warning"
-                  style={{ gap: '3px', fontWeight: 800, fontSize: '0.68rem', padding: '2px 7px' }}
-                  title="Ưu tiên"
-                >
-                  ⭐
-                </span>
-              )}
-
-              {card.isStandalone && (
-                <span 
-                  className="badge badge-success"
                   style={{ 
-                    padding: '3px 7px', 
-                    display: 'inline-flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    borderRadius: '6px',
-                    color: '#ffffff',
-                    background: 'linear-gradient(135deg, #10b981, #059669)',
-                    boxShadow: '0 1px 3px rgba(16, 185, 129, 0.25)',
-                    lineHeight: 1
+                    fontWeight: 700, 
+                    fontSize: '0.7rem', 
+                    padding: '1px 7px',
+                    borderRadius: '5px',
+                    background: 'var(--bg-tertiary)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-color)',
+                    lineHeight: 1.3
                   }}
-                  title="Bảng độc lập"
                 >
-                  <ThumbsUp size={12} />
+                  {card.customBadge}
                 </span>
-              )}
+              ) : null}
             </div>
+          )}
 
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-              {totalTasks.toLocaleString()} WO
-            </span>
-          </div>
-
-          {/* Card Title (Clean, NO icon 🏛️, NO 'Tổng hợp') */}
+          {/* Card Title */}
           <h4 style={{ 
-            fontSize: '0.92rem', 
+            fontSize: '0.88rem', 
             fontWeight: 800, 
             color: card.isSelected ? 'var(--brand-primary)' : 'var(--text-primary)', 
-            marginBottom: '10px', 
-            lineHeight: 1.35,
+            margin: 0,
+            lineHeight: 1.3,
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
@@ -291,11 +261,11 @@ export default function ReportSelectorCards({
             display: 'grid',
             gridTemplateColumns: 'repeat(5, 1fr)',
             gap: '2px',
-            padding: '6px 4px',
+            padding: '4px',
             background: card.isSelected ? 'rgba(255, 255, 255, 0.65)' : 'var(--bg-tertiary)',
             borderRadius: 'var(--radius-sm)',
             textAlign: 'center',
-            fontSize: '0.72rem',
+            fontSize: '0.7rem',
           }}
         >
           <div>
@@ -360,32 +330,24 @@ export default function ReportSelectorCards({
             </span>
 
             {card.isSelected && (
-              <span className="badge badge-primary" style={{ fontSize: '0.64rem', padding: '1px 5px', gap: '2px', fontWeight: 800 }}>
-                <CheckCircle2 size={10} /> Đang Xem
+              <span className="badge badge-primary" style={{ fontSize: '0.64rem', padding: '1px 6px', fontWeight: 800 }}>
+                Đang Xem
               </span>
             )}
 
-            {card.isAllWo && (
-              <span className="badge" style={{ fontSize: '0.64rem', padding: '1px 5px', fontWeight: 800, background: '#8b5cf6', color: '#fff' }}>
-                🌐 ALL-WO
-              </span>
-            )}
-
-            {!card.isAllWo && card.badge && (
-              <span className={`badge ${card.badgeType}`} style={{ fontSize: '0.64rem', padding: '1px 5px', fontWeight: 800 }}>
-                {card.badge}
-              </span>
-            )}
-
-            {card.isPriority && (
-              <span className="badge badge-warning" style={{ fontSize: '0.64rem', padding: '1px 5px', fontWeight: 800 }} title="Ưu tiên">
-                ⭐
-              </span>
-            )}
-
-            {card.isStandalone && (
-              <span className="badge badge-success" style={{ fontSize: '0.64rem', padding: '1px 5px' }} title="Bảng độc lập">
-                <ThumbsUp size={10} />
+            {card.customBadge && (
+              <span
+                style={{
+                  fontSize: '0.66rem',
+                  padding: '1px 6px',
+                  fontWeight: 700,
+                  borderRadius: '4px',
+                  background: 'var(--bg-tertiary)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-color)'
+                }}
+              >
+                {card.customBadge}
               </span>
             )}
           </div>
@@ -476,11 +438,11 @@ export default function ReportSelectorCards({
         <div>
           {mode === 'overview' ? (
             <h4 style={{ fontSize: '0.95rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>📊 Báo Cáo Hiển Thị Trên Tổng Quan ({cards.length})</span>
+              <span>Báo Cáo Hiển Thị Trên Tổng Quan ({cards.length})</span>
             </h4>
           ) : (
             <h4 style={{ fontSize: '0.92rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-              {mode === 'nhatram' ? '🏢 Báo Cáo Nhà Trạm' : '⚡ Báo Cáo Cơ Điện'} ({cards.length})
+              {mode === 'nhatram' ? 'Báo Cáo Nhà Trạm' : 'Báo Cáo Cơ Điện'} ({cards.length})
             </h4>
           )}
         </div>
@@ -605,7 +567,7 @@ export default function ReportSelectorCards({
               {showOtherReports && (
                 <div style={{ marginTop: '16px' }}>
                   <h5 style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-secondary)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>📁 Báo Cáo Khác ({effectiveOtherCards.length})</span>
+                    <span>Báo Cáo Khác ({effectiveOtherCards.length})</span>
                   </h5>
                   <div 
                     className="report-cards-grid"

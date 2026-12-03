@@ -107,6 +107,7 @@ def get_report_categories(
             "summary": None
         }
 
+        base_conds = None
         if include_summary:
             if getattr(cat, "domain", "codien") == "codinh":
                 try:
@@ -153,8 +154,11 @@ def get_report_categories(
                         "name": sub.name,
                         "keyword": sub.keyword,
                         "description": sub.description,
+                        "icon": getattr(sub, 'icon', None),
                         "sort_order": sub.sort_order,
                         "is_standalone_table": bool(getattr(sub, 'is_standalone_table', False)),
+                        "dashboard_view": getattr(sub, 'dashboard_view', None),
+                        "is_priority": getattr(sub, 'is_priority', None),
                         "created_at": sub.created_at,
                         "updated_at": sub.updated_at,
                         "summary": None
@@ -264,8 +268,11 @@ def get_report_categories(
                 "name": sub.name,
                 "keyword": sub.keyword,
                 "description": sub.description,
+                "icon": getattr(sub, 'icon', None),
                 "sort_order": sub.sort_order,
                 "is_standalone_table": bool(getattr(sub, 'is_standalone_table', False)),
+                "dashboard_view": getattr(sub, 'dashboard_view', None),
+                "is_priority": getattr(sub, 'is_priority', None),
                 "created_at": sub.created_at,
                 "updated_at": sub.updated_at,
                 "summary": sub_sum
@@ -453,8 +460,11 @@ def create_sub_category(
         name=clean_name,
         keyword=clean_kw,
         description=payload.description.strip() if payload.description else None,
+        icon=payload.icon.strip() if payload.icon and payload.icon.strip() else None,
         sort_order=payload.sort_order or 0,
         is_standalone_table=bool(payload.is_standalone_table),
+        dashboard_view=payload.dashboard_view.strip() if payload.dashboard_view and payload.dashboard_view.strip() else None,
+        is_priority=payload.is_priority,
         created_at=datetime.utcnow(),
         updated_at=datetime.utcnow()
     )
@@ -501,11 +511,20 @@ def update_sub_category(
     if payload.description is not None:
         sub.description = payload.description.strip() if payload.description.strip() else None
 
+    if payload.icon is not None:
+        sub.icon = payload.icon.strip() if payload.icon.strip() else None
+
     if payload.sort_order is not None:
         sub.sort_order = payload.sort_order
 
     if payload.is_standalone_table is not None:
         sub.is_standalone_table = bool(payload.is_standalone_table)
+
+    if payload.dashboard_view is not None:
+        sub.dashboard_view = payload.dashboard_view.strip() if payload.dashboard_view.strip() else None
+
+    if payload.is_priority is not None:
+        sub.is_priority = payload.is_priority
 
     sub.updated_at = datetime.utcnow()
     db.commit()
