@@ -173,6 +173,10 @@ function getMetricLabel(metric) {
       return 'Tồn Sự Cố + Triển Khai';
     case 'tac_vu_dong_n':
       return 'Tác Vụ Đã Đóng Trong Ngày';
+    case 'lt_24h':
+      return 'Sự Cố Tồn < 24h';
+    case 'gt_24h':
+      return 'Sự Cố Tồn > 24h';
     case 'lte_3h':
       return 'Sự Cố Tồn ≤ 3h';
     case 'h3_24':
@@ -294,6 +298,10 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
     effectiveMetric === 'ton_tk' ||
     effectiveMetric === 'nghiem_thu_n'
   );
+  const isTongHopSuCo = Boolean(
+    !isQlctkt &&
+    (filterInfo?.report === 'tong_hop_su_co' || data?.report === 'tong_hop_su_co')
+  );
 
   if (!isOpen || !filterInfo) return null;
 
@@ -351,22 +359,39 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
       await exportSingleSheetXlsx(fileBase, 'Chi tiết QLCTKT', headers, rows);
       return;
     }
-    const headers = [
-      'STT',
-      'Mã công việc',
-      'Mã trạm',
-      'Loại công việc',
-      'Nội dung công việc',
-      'Mô tả/Ghi chú',
-      'Trạng thái WO',
-      'Nhóm/Cụm',
-      'Nhân viên thực hiện',
-      'Yêu cầu kết thúc',
-      'Thời gian còn lại (H)',
-      'Tổng tủ THC',
-      'Tủ THC đã xong',
-      'Chi tiết tủ con'
-    ];
+    const headers = isTongHopSuCo
+      ? [
+          'STT',
+          'Mã công việc',
+          'Thời gian tồn (H)',
+          'Account',
+          'Nội dung công việc',
+          'Mô tả/Ghi chú',
+          'Trạng thái WO',
+          'Nhóm/Cụm',
+          'Nhân viên thực hiện',
+          'Yêu cầu kết thúc',
+          'Thời gian còn lại (H)',
+          'Tổng tủ THC',
+          'Tủ THC đã xong',
+          'Chi tiết tủ con'
+        ]
+      : [
+          'STT',
+          'Mã công việc',
+          'Mã trạm',
+          'Loại công việc',
+          'Nội dung công việc',
+          'Mô tả/Ghi chú',
+          'Trạng thái WO',
+          'Nhóm/Cụm',
+          'Nhân viên thực hiện',
+          'Yêu cầu kết thúc',
+          'Thời gian còn lại (H)',
+          'Tổng tủ THC',
+          'Tủ THC đã xong',
+          'Chi tiết tủ con'
+        ];
 
     const rows = items.map((t, idx) => {
       const cabStr = (t.cabinets || [])
@@ -375,8 +400,8 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
       return [
         idx + 1,
         t.ma_cong_viec || '',
-        t.station_code || '',
-        t.loai_cong_viec || '',
+        isTongHopSuCo ? (t.thoi_gian_ton_hours ?? '') : (t.station_code || ''),
+        isTongHopSuCo ? (t.account || '') : (t.loai_cong_viec || ''),
         t.noi_dung_cong_viec || '',
         t.ghi_chu || '',
         t.trang_thai || '',
@@ -612,7 +637,7 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
             <input
               type="text"
               className="form-control"
-              placeholder="Tìm mã WO, mã trạm, mã tủ THC..."
+              placeholder={isTongHopSuCo ? "Tìm mã WO, Account, nội dung..." : "Tìm mã WO, mã trạm, mã tủ THC..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -736,21 +761,41 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
                       Mã công việc {renderSortIndicator('ma_cong_viec')}
                     </th>
 
-                    <th
-                      onClick={() => handleSort('station_code')}
-                      style={{ width: '85px', minWidth: '85px', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
-                      title="Nhấn để sắp xếp theo Mã trạm"
-                    >
-                      Mã trạm {renderSortIndicator('station_code')}
-                    </th>
+                    {isTongHopSuCo ? (
+                      <th
+                        onClick={() => handleSort('thoi_gian_ton')}
+                        style={{ width: '100px', minWidth: '95px', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
+                        title="Thời gian hiện tại trừ thời điểm bắt đầu thực hiện"
+                      >
+                        Thời gian tồn {renderSortIndicator('thoi_gian_ton')}
+                      </th>
+                    ) : (
+                      <th
+                        onClick={() => handleSort('station_code')}
+                        style={{ width: '85px', minWidth: '85px', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
+                        title="Nhấn để sắp xếp theo Mã trạm"
+                      >
+                        Mã trạm {renderSortIndicator('station_code')}
+                      </th>
+                    )}
 
-                    <th
-                      onClick={() => handleSort('loai_cong_viec')}
-                      style={{ minWidth: '160px', maxWidth: '220px', textAlign: 'left', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
-                      title="Nhấn để sắp xếp theo Loại công việc"
-                    >
-                      Loại công việc {renderSortIndicator('loai_cong_viec')}
-                    </th>
+                    {isTongHopSuCo ? (
+                      <th
+                        onClick={() => handleSort('account')}
+                        style={{ minWidth: '165px', maxWidth: '220px', textAlign: 'left', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
+                        title="Nhấn để sắp xếp theo Account"
+                      >
+                        Account {renderSortIndicator('account')}
+                      </th>
+                    ) : (
+                      <th
+                        onClick={() => handleSort('loai_cong_viec')}
+                        style={{ minWidth: '160px', maxWidth: '220px', textAlign: 'left', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none' }}
+                        title="Nhấn để sắp xếp theo Loại công việc"
+                      >
+                        Loại công việc {renderSortIndicator('loai_cong_viec')}
+                      </th>
+                    )}
 
                     <th
                       onClick={() => handleSort('noi_dung_cong_viec')}
@@ -893,27 +938,61 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
                           {t.ma_cong_viec}
                         </td>
 
-                        {/* Mã trạm */}
-                        <td className="cell-num" style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
-                          {t.station_code ? (
-                            <span className="badge badge-neutral" style={{ fontSize: '0.72rem', padding: '1px 6px' }}>
-                              {t.station_code}
-                            </span>
-                          ) : '--'}
-                        </td>
+                        {/* Mã trạm / Thời gian tồn */}
+                        {isTongHopSuCo ? (
+                          <td
+                            className="cell-num"
+                            style={{
+                              whiteSpace: 'nowrap',
+                              fontWeight: 700,
+                              fontFamily: 'var(--font-mono)',
+                              color: (t.thoi_gian_ton_hours || 0) > 24 ? 'var(--danger-dark)' : 'var(--text-primary)',
+                            }}
+                            title={t.thoi_diem_bat_dau_thuc_hien ? `Bắt đầu: ${t.thoi_diem_bat_dau_thuc_hien}` : ''}
+                          >
+                            {t.thoi_gian_ton_hours !== null && t.thoi_gian_ton_hours !== undefined
+                              ? `${Number(t.thoi_gian_ton_hours).toFixed(1)}h`
+                              : '--'}
+                          </td>
+                        ) : (
+                          <td className="cell-num" style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                            {t.station_code ? (
+                              <span className="badge badge-neutral" style={{ fontSize: '0.72rem', padding: '1px 6px' }}>
+                                {t.station_code}
+                              </span>
+                            ) : '--'}
+                          </td>
+                        )}
 
-                        {/* Loại công việc */}
-                        <td
-                          style={{
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            maxWidth: '220px',
-                          }}
-                          title={t.loai_cong_viec}
-                        >
-                          {t.loai_cong_viec || '--'}
-                        </td>
+                        {/* Loại công việc / Account */}
+                        {isTongHopSuCo ? (
+                          <td
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              maxWidth: '220px',
+                              fontFamily: 'var(--font-mono)',
+                              fontWeight: 600,
+                              color: 'var(--brand-primary)',
+                            }}
+                            title={t.account || ''}
+                          >
+                            {t.account || '--'}
+                          </td>
+                        ) : (
+                          <td
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              maxWidth: '220px',
+                            }}
+                            title={t.loai_cong_viec}
+                          >
+                            {t.loai_cong_viec || '--'}
+                          </td>
+                        )}
 
                         {/* Nội dung công việc */}
                         <td

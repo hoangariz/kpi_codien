@@ -1,3 +1,4 @@
+import re
 import threading
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any, Tuple
@@ -63,6 +64,16 @@ def normalize_target_date(d: Optional[str]) -> Optional[str]:
     return s
 
 
+def _extract_account_from_content(text: Optional[str]) -> Optional[str]:
+    if not text:
+        return None
+    m = re.search(r'(?:Account|Mã khách hàng)\s*:\s*([^,\n\r;]+)', str(text), re.IGNORECASE)
+    if m:
+        val = m.group(1).strip()
+        return val if val else None
+    return None
+
+
 def _init_su_co_entry(key_name: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     entry = {
         "key_name": key_name,
@@ -76,6 +87,8 @@ def _init_su_co_entry(key_name: str, extra: Optional[Dict[str, Any]] = None) -> 
         "ton_su_co_tk": 0,
         "tac_vu_dong_n": 0,
         "nsld": None,
+        "lt_24h": 0,
+        "gt_24h": 0,
         "lte_3h": 0,
         "h3_24": 0,
         "h24_48": 0,
@@ -105,6 +118,8 @@ def _bump_su_co_entry(target: Dict[str, Any], source: Dict[str, Any]):
         "nghiem_thu_n",
         "ton_tk",
         "tac_vu_dong_n",
+        "lt_24h",
+        "gt_24h",
         "lte_3h",
         "h3_24",
         "h24_48",
@@ -196,6 +211,18 @@ def get_gnoc_metric_condition(
             closed_time_col >= n0,
             closed_time_col < n1,
             cung_thang_expr
+        )
+    elif m == "lt_24h":
+        return and_(
+            cond_su_co,
+            cond_open,
+            or_(start_col > now, aging_h_expr <= 24.0)
+        )
+    elif m == "gt_24h":
+        return and_(
+            cond_su_co,
+            cond_open,
+            aging_h_expr > 24.0
         )
     elif m == "lte_3h":
         return and_(
@@ -368,7 +395,7 @@ class TongHopSuCoReport(BaseReport):
         # 5-minute round bucket for cache key
         now_minute_bucket = (now.minute // 5) * 5
         time_bucket = f"{now.strftime('%Y%m%d%H')}{now_minute_bucket:02d}"
-        cache_key = f"{self.key}_{selected_date}_wv{wo_ver}_qv{qlctkt_ver}_ov{org_ver}_{time_bucket}"
+        cache_key = f"{self.key}_v2_{selected_date}_wv{wo_ver}_qv{qlctkt_ver}_ov{org_ver}_{time_bucket}"
 
         with _cache_lock:
             if not bypass_cache and cache_key in _stats_cache:
@@ -390,6 +417,8 @@ class TongHopSuCoReport(BaseReport):
         c_xu_ly = get_gnoc_metric_condition("xu_ly", selected_date, now)
         c_ton_su_co = get_gnoc_metric_condition("ton_su_co", selected_date, now)
         c_tac_vu_dong_n = get_gnoc_metric_condition("tac_vu_dong_n", selected_date, now)
+        c_lt_24h = get_gnoc_metric_condition("lt_24h", selected_date, now)
+        c_gt_24h = get_gnoc_metric_condition("gt_24h", selected_date, now)
         c_lte_3h = get_gnoc_metric_condition("lte_3h", selected_date, now)
         c_h3_24 = get_gnoc_metric_condition("h3_24", selected_date, now)
         c_h24_48 = get_gnoc_metric_condition("h24_48", selected_date, now)
@@ -411,6 +440,8 @@ class TongHopSuCoReport(BaseReport):
             func.sum(case((c_xu_ly, 1), else_=0)).label("xu_ly"),
             func.sum(case((c_ton_su_co, 1), else_=0)).label("ton_su_co"),
             func.sum(case((c_tac_vu_dong_n, 1), else_=0)).label("tac_vu_dong_n"),
+            func.sum(case((c_lt_24h, 1), else_=0)).label("lt_24h"),
+            func.sum(case((c_gt_24h, 1), else_=0)).label("gt_24h"),
             func.sum(case((c_lte_3h, 1), else_=0)).label("lte_3h"),
             func.sum(case((c_h3_24, 1), else_=0)).label("h3_24"),
             func.sum(case((c_h24_48, 1), else_=0)).label("h24_48"),
@@ -538,6 +569,8 @@ class TongHopSuCoReport(BaseReport):
                 "xu_ly": int(row.xu_ly or 0),
                 "ton_su_co": int(row.ton_su_co or 0),
                 "tac_vu_dong_n": int(row.tac_vu_dong_n or 0),
+                "lt_24h": int(row.lt_24h or 0),
+                "gt_24h": int(row.gt_24h or 0),
                 "lte_3h": int(row.lte_3h or 0),
                 "h3_24": int(row.h3_24 or 0),
                 "h24_48": int(row.h24_48 or 0),
@@ -682,7 +715,7 @@ class TongHopSuCoReport(BaseReport):
         # Set nulls if any source is completely missing
         if "gnoc" in missing_sources:
             for d in [summary] + list_clusters + list_teams + list_employees:
-                for k in ("ton_truoc", "phat_sinh", "xu_ly", "ton_su_co", "tac_vu_dong_n", "lte_3h", "h3_24", "h24_48", "h48_72", "gt_72h", "tam_dung", "tong", "hot", "qua_han", "soc_tong", "soc_gt_72h", "htdv_tong", "htdv_qua_han", "htdv_gt_72h", "ton_su_co_tk", "nsld"):
+                for k in ("ton_truoc", "phat_sinh", "xu_ly", "ton_su_co", "tac_vu_dong_n", "lt_24h", "gt_24h", "lte_3h", "h3_24", "h24_48", "h48_72", "gt_72h", "tam_dung", "tong", "hot", "qua_han", "soc_tong", "soc_gt_72h", "htdv_tong", "htdv_qua_han", "htdv_gt_72h", "ton_su_co_tk", "nsld"):
                     d[k] = None
         if "qlctkt" in missing_sources:
             for d in [summary] + list_clusters + list_teams + list_employees:
@@ -887,12 +920,47 @@ class TongHopSuCoReport(BaseReport):
         total_count = q_gnoc.count()
         limit = min(page_size, 50000)
         offset = max(0, page - 1) * limit
-        tasks = q_gnoc.offset(offset).limit(limit).all()
+
+        sort_by_low = (sort_by or "").lower()
+        sort_asc = (sort_order or "asc").lower() == "asc"
+
+        if sort_by_low in ("thoi_gian_ton", "thoi_gian_ton_hours"):
+            # Thời gian tồn = now - thoi_diem_bat_dau_thuc_hien
+            q_gnoc = q_gnoc.order_by(
+                TaskCodinh.thoi_diem_bat_dau_thuc_hien.desc()
+                if sort_asc
+                else TaskCodinh.thoi_diem_bat_dau_thuc_hien.asc()
+            )
+            tasks = q_gnoc.offset(offset).limit(limit).all()
+        elif sort_by_low == "account":
+            tasks = q_gnoc.all()
+        else:
+            sort_col_map = {
+                "ma_cong_viec": TaskCodinh.ma_cong_viec,
+                "station_code": TaskCodinh.ma_tram,
+                "loai_cong_viec": TaskCodinh.loai_cong_viec,
+                "noi_dung_cong_viec": TaskCodinh.noi_dung_cong_viec,
+                "trang_thai": TaskCodinh.trang_thai,
+                "employee_assigned_name": TaskCodinh.nhan_vien,
+                "group_name": TaskCodinh.nhom,
+                "thoi_diem_yeu_cau_ket_thuc": func.coalesce(TaskCodinh.thoi_diem_cd_dong, TaskCodinh.thoi_diem_ft_hoan_thanh, TaskCodinh.thoi_diem_yeu_cau_ket_thuc),
+                "thoi_gian_con_lai": func.coalesce(TaskCodinh.thoi_gian_con_lai_num, TaskCodinh.thoi_gian_con_lai),
+            }
+            scol = sort_col_map.get(sort_by_low, TaskCodinh.thoi_diem_bat_dau_thuc_hien)
+            q_gnoc = q_gnoc.order_by(scol.asc() if sort_asc else scol.desc())
+            tasks = q_gnoc.offset(offset).limit(limit).all()
 
         items = []
         for t in tasks:
+            account_val = _extract_account_from_content(t.noi_dung_cong_viec)
+            ton_hours = None
+            if t.thoi_diem_bat_dau_thuc_hien:
+                ton_hours = round((now - t.thoi_diem_bat_dau_thuc_hien).total_seconds() / 3600.0, 1)
+
             items.append({
                 "ma_cong_viec": t.ma_cong_viec,
+                "account": account_val,
+                "thoi_gian_ton_hours": ton_hours,
                 "loai_cong_viec": t.loai_cong_viec,
                 "noi_dung_cong_viec": t.noi_dung_cong_viec,
                 "trang_thai": t.trang_thai,
@@ -914,6 +982,10 @@ class TongHopSuCoReport(BaseReport):
                 "is_ho_tro_dich_vu": getattr(t, "is_ho_tro_dich_vu", 0),
                 "cabinets": [],
             })
+
+        if sort_by_low == "account":
+            items.sort(key=lambda x: (x.get("account") or "").lower(), reverse=not sort_asc)
+            items = items[offset : offset + limit]
 
         return {
             "source": "gnoc",

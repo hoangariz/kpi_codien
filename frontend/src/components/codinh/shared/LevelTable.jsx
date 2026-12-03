@@ -254,7 +254,7 @@ export default function LevelTable({
       'tong_ton', 'gt_30d', 'nghiem_thu_n', 'dd_nghiem_thu_n', 'dau_noi_n', 'cap_nhat_ho_so', 'qua_han', 'huy',
       'ton_duong_day', 'ton_duong_day_th', 'ton_ldtb', 'ton_ldtb_th', 'ton_lt1', 'ton_lt2', 'ton_lt3', 'ton_gt3',
       'ton_truoc', 'phat_sinh', 'xu_ly', 'ton_su_co', 'ton_tk', 'ton_su_co_tk',
-      'tac_vu_dong_n', 'lte_3h', 'h3_24', 'h24_48', 'h48_72', 'gt_72h', 'tam_dung', 'tong', 'hot',
+      'tac_vu_dong_n', 'lt_24h', 'gt_24h', 'lte_3h', 'h3_24', 'h24_48', 'h48_72', 'gt_72h', 'tam_dung', 'tong', 'hot',
       'soc_tong', 'soc_gt_72h', 'htdv_tong', 'htdv_qua_han', 'htdv_gt_72h',
     ];
     coreFields.forEach((k) => {
