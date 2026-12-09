@@ -12,6 +12,7 @@ import ThuHoiThietBiPage from './pages/ThuHoiThietBiPage';
 import TongHopThietBiPage from './pages/TongHopThietBiPage';
 import DieuhanhCodinhPage from './pages/DieuhanhCodinhPage';
 import KhacPage from './pages/KhacPage';
+import AutodidongPage from './pages/AutodidongPage';
 import quickLinksApi from './api/quickLinksApi';
 
 const queryClient = new QueryClient({
@@ -59,7 +60,7 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-const SYSTEM_TABS = ['thuhoithietbi', 'tonghopthietbi', 'dieuhanhcodinh', 'admincodinh', 'codinh', 'admin', 'search', 'khac', 'kpi'];
+const SYSTEM_TABS = ['thuhoithietbi', 'tonghopthietbi', 'dieuhanhcodinh', 'admincodinh', 'codinh', 'admin', 'search', 'khac', 'kpi', 'autodidong'];
 
 const getPotentialSlug = (pathname) => {
   try {
@@ -100,6 +101,7 @@ export default function App() {
       if (path.includes('/search') || hash.includes('search')) return 'search';
       if (path.includes('/khac') || hash.includes('khac')) return 'khac';
       if (path.includes('/kpi') || hash.includes('kpi')) return 'kpi';
+      if (path.includes('/autodidong') || hash.includes('autodidong')) return 'autodidong';
     } catch (e) {
       console.error(e);
     }
@@ -152,6 +154,10 @@ export default function App() {
     } else if (tab === 'kpi') {
       if (!window.location.pathname.includes('/kpi')) {
         window.history.pushState({}, '', '/kpi');
+      }
+    } else if (tab === 'autodidong') {
+      if (!window.location.pathname.includes('/autodidong')) {
+        window.history.pushState({}, '', '/autodidong');
       }
     } else {
       if (window.location.pathname !== '/' || window.location.hash) {
@@ -222,6 +228,8 @@ export default function App() {
         setActiveTab('khac');
       } else if (path.includes('/kpi') || hash.includes('kpi')) {
         setActiveTab('kpi');
+      } else if (path.includes('/autodidong') || hash.includes('autodidong')) {
+        setActiveTab('autodidong');
       } else {
         setActiveTab('dashboard');
       }
@@ -319,6 +327,8 @@ export default function App() {
                 <KhacPage onNavigate={handleTabChange} />
               ) : activeTab === 'kpi' ? (
                 <KpiFtPage />
+              ) : activeTab === 'autodidong' ? (
+                <AutodidongPage />
               ) : (
                 <DashboardPage />
               )}

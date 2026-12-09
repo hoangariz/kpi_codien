@@ -453,6 +453,7 @@ from backend.api.router_fixed_wo import router as fixed_wo_router
 from backend.api.router_codinh import router as codinh_router, cleanup_stale_codinh_upload_sessions
 from backend.api.router_device_recall import router as device_recall_router
 from backend.api.router_quick_links import router as quick_links_router
+from backend.api.router_autodidong import router as autodidong_router
 
 # Cleanup stale upload sessions older than 24h at startup
 try:
@@ -478,6 +479,24 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+
+@app.on_event("startup")
+def _start_autodidong_scheduler():
+    try:
+        from backend.services.schedule_service import start_scheduler
+        start_scheduler()
+    except Exception as ex:
+        print(f"Scheduler startup notice: {ex}")
+
+
+@app.on_event("shutdown")
+def _stop_autodidong_scheduler():
+    try:
+        from backend.services.schedule_service import stop_scheduler
+        stop_scheduler()
+    except Exception:
+        pass
+
 # CORS configuration for development and aaPanel production
 app.add_middleware(
     CORSMiddleware,
@@ -499,6 +518,7 @@ app.include_router(fixed_wo_router)
 app.include_router(codinh_router)
 app.include_router(device_recall_router, prefix="/api/device-recall", tags=["Thu Hồi Thiết Bị"])
 app.include_router(quick_links_router)
+app.include_router(autodidong_router)
 
 
 @app.get("/s/{slug}")
@@ -550,7 +570,7 @@ if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
 
         RESERVED_PATHS = {
             "thuhoithietbi", "tonghopthietbi", "dieuhanhcodinh", "admincodinh", "codinh", "admin", "search",
-            "khac", "kpi", "dashboard", "docs", "openapi.json", "favicon.ico"
+            "khac", "kpi", "autodidong", "dashboard", "docs", "openapi.json", "favicon.ico"
         }
         if (
             clean_slug

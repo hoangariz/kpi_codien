@@ -289,7 +289,8 @@ def get_special_maintenance_stats(
     target_type: str = MAINTENANCE_TASK_TYPE,
     target_month: Optional[str] = None,
     board_id: Optional[int] = None,
-    exclude_tu_choi: bool = False
+    exclude_tu_choi: bool = False,
+    category_id: Optional[int] = None
 ) -> Dict[str, Any]:
     """
     Dedicated statistics for user request:
@@ -344,7 +345,9 @@ def get_special_maintenance_stats(
     from backend.models.report_category import ReportCategory, ReportSubCategory
 
     cat_obj = None
-    if target_type:
+    if category_id:
+        cat_obj = db.query(ReportCategory).filter(ReportCategory.id == category_id).first()
+    if not cat_obj and target_type:
         clean_target = target_type.strip().lower()
         cat_obj = db.query(ReportCategory).filter(
             func.lower(func.trim(ReportCategory.loai_cong_viec)) == clean_target
@@ -857,7 +860,9 @@ def get_special_maintenance_stats(
     from backend.models.report_category import ReportCategory, ReportSubCategory
 
     cat_obj = None
-    if target_type:
+    if category_id:
+        cat_obj = db.query(ReportCategory).filter(ReportCategory.id == category_id).first()
+    if not cat_obj and target_type:
         clean_target = target_type.strip().lower()
         cat_obj = db.query(ReportCategory).filter(
             func.lower(func.trim(ReportCategory.loai_cong_viec)) == clean_target

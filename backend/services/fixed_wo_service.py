@@ -384,7 +384,8 @@ def get_fixed_wo_stats(
     db: Session,
     report_id: int,
     target_month: Optional[str] = None,
-    exclude_tu_choi: bool = False
+    exclude_tu_choi: bool = False,
+    tag_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Compute detailed breakdown by Employee and Group for tasks in this Fixed WO Report.
@@ -423,11 +424,19 @@ def get_fixed_wo_stats(
     yesterday_start = today_start - timedelta(days=1)
     seven_days_ago = today_start - timedelta(days=7)
 
-    # All WO codes registered in this report
-    total_wos = db.query(func.count(FixedWoItem.id)).filter(FixedWoItem.report_id == report_id).scalar() or 0
+    item_filters = [FixedWoItem.report_id == report_id]
+    clean_tag = tag_name.strip() if tag_name else ""
+    if clean_tag:
+        if clean_tag in ("Chưa phân nhóm", "Khác"):
+            item_filters.append(or_(FixedWoItem.tag == None, FixedWoItem.tag == '', FixedWoItem.tag == "Chưa phân nhóm"))
+        else:
+            item_filters.append(FixedWoItem.tag == clean_tag)
+
+    # All WO codes registered in this report (optionally filtered by tag_name)
+    total_wos = db.query(func.count(FixedWoItem.id)).filter(*item_filters).scalar() or 0
     is_all_wo = bool(getattr(report, "is_all_wo", False))
 
-    if is_all_wo and total_wos == 0:
+    if is_all_wo and not clean_tag and total_wos == 0:
         total_wos = db.query(func.count(Task.ma_cong_viec)).scalar() or 0
         condition = (Task.id != None)
         if exclude_tu_choi:
@@ -438,7 +447,7 @@ def get_fixed_wo_stats(
             )
             total_wos = db.query(func.count(Task.ma_cong_viec)).filter(condition).scalar() or 0
     else:
-        wo_subquery = db.query(FixedWoItem.ma_cong_viec).filter(FixedWoItem.report_id == report_id)
+        wo_subquery = db.query(FixedWoItem.ma_cong_viec).filter(*item_filters)
         # Condition: task is in this report's WOs
         condition = Task.ma_cong_viec.in_(wo_subquery)
         if exclude_tu_choi:
@@ -450,7 +459,7 @@ def get_fixed_wo_stats(
                 )
             )
             total_wos = db.query(func.count(FixedWoItem.id)).filter(
-                FixedWoItem.report_id == report_id,
+                *item_filters,
                 ~FixedWoItem.ma_cong_viec.in_(rejected_wos_sub)
             ).scalar() or 0
             condition = and_(
@@ -461,7 +470,7 @@ def get_fixed_wo_stats(
 
     wo_tag_map = {
         row[0]: (row[1] or "Chưa phân nhóm")
-        for row in db.query(FixedWoItem.ma_cong_viec, FixedWoItem.tag).filter(FixedWoItem.report_id == report_id).all()
+        for row in db.query(FixedWoItem.ma_cong_viec, FixedWoItem.tag).filter(*item_filters).all()
     }
 
     # Query closed tasks for daily breakdown
@@ -1088,7 +1097,7 @@ def get_fixed_wo_stats(
     tag_counts_query = db.query(
         func.coalesce(FixedWoItem.tag, "Chưa phân nhóm").label("tag_name"),
         func.count(FixedWoItem.id).label("total")
-    ).filter(FixedWoItem.report_id == report_id)
+    ).filter(*item_filters)
     if exclude_tu_choi:
         tag_counts_query = tag_counts_query.filter(~FixedWoItem.ma_cong_viec.in_(rejected_wos_sub))
     tag_counts_map = dict(tag_counts_query.group_by(func.coalesce(FixedWoItem.tag, "Chưa phân nhóm")).all())
@@ -1198,7 +1207,7 @@ def get_fixed_wo_stats(
                 else_=0
             )
         ).label("overdue_tu_choi"),
-    ).join(FixedWoItem, and_(FixedWoItem.report_id == report_id, FixedWoItem.ma_cong_viec == Task.ma_cong_viec))\
+    ).join(FixedWoItem, and_(*item_filters, FixedWoItem.ma_cong_viec == Task.ma_cong_viec))\
      .filter(condition)\
      .group_by(func.coalesce(FixedWoItem.tag, "Chưa phân nhóm"))\
      .all()
@@ -1270,7 +1279,7 @@ def get_fixed_wo_stats(
 
     return {
         "report_id": report.id,
-        "name": report.name,
+        "name": f"{report.name} - {clean_tag}" if clean_tag else report.name,
         "description": report.description,
         "icon": getattr(report, "icon", None),
         "active_month": active_month,
