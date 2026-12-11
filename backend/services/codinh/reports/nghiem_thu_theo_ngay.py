@@ -31,7 +31,7 @@ def clear_nghiem_thu_theo_ngay_cache():
 class NghiemThuTheoNgayReport(BaseReport):
     key: str = "nghiem_thu_theo_ngay"
     title: str = "Nghiệm thu theo ngày"
-    description: str = "Báo cáo tổng hợp nghiệm thu (đd, VTCI, lđ, tđ) trong 30 ngày gần nhất theo ngày kết thúc thực tế"
+    description: str = "Báo cáo tổng hợp nghiệm thu theo ngày (PTM, ĐD [VTCI / Ngoài VTCI], lđ) trong 30 ngày gần nhất"
     model_class = TaskQlctkt
     join_key_type: str = "full_name"
     time_param_type: str = "date"
@@ -61,7 +61,15 @@ class NghiemThuTheoNgayReport(BaseReport):
 
     @staticmethod
     def _build_conditions():
-        """Định nghĩa chuẩn 4 nhóm phân loại trong tập Nghiệm thu."""
+        """
+        Định nghĩa phân loại trong tập Nghiệm thu:
+        - cond_nt (PTM): Kết thúc / Cập nhật hồ sơ, loại trừ CSKH
+        - cond_dd: Đường dây mới (is_duong_day_moi == True, gồm cả thay đổi địa chỉ nếu đường dây mới)
+        - cond_vtci: Đường dây mới có địa chỉ chứa 'VTC'
+        - cond_dd_other: Đường dây mới KHÔNG chứa 'VTC'
+        - cond_ld: Trạng thái GPON = 'đường dây có sẵn' (hoặc not is_duong_day_moi)
+        Kiểm tra tổng: cond_vtci + cond_dd_other = cond_dd; cond_dd + cond_ld = cond_nt (PTM)
+        """
         cond_nt = and_(
             func.trim(func.coalesce(TaskQlctkt.tien_do, "")).in_(
                 ["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]
@@ -69,31 +77,18 @@ class NghiemThuTheoNgayReport(BaseReport):
             TaskQlctkt.ngay_ket_thuc_thuc_te.isnot(None),
             TaskQlctkt.is_cskh_2022 == False,
         )
-        loai_yc_lower = func.lower(func.trim(func.coalesce(TaskQlctkt.loai_yeu_cau, "")))
         gpon_lower = func.lower(func.trim(func.coalesce(TaskQlctkt.trang_thai_gpon, "")))
+        is_vtc_expr = func.lower(func.coalesce(TaskQlctkt.dia_chi_lap_dat, "")).like("%vtc%")
 
-        # tđ: Triển khai thay đổi địa chỉ lắp đặt VÀ trạng thái GPON là đường dây mới
-        cond_td = and_(
-            TaskQlctkt.is_duong_day_moi == True,
-            loai_yc_lower == "triển khai thay đổi địa chỉ lắp đặt",
-        )
-        # đd: Đường dây mới, loại trừ tđ để tổng đd + lđ + tđ = nghiem_thu_n
-        cond_dd = and_(
-            TaskQlctkt.is_duong_day_moi == True,
-            loai_yc_lower != "triển khai thay đổi địa chỉ lắp đặt",
-        )
-        # lđ: Trạng thái GPON = "đường dây có sẵn" (hoặc not is_duong_day_moi)
+        cond_dd = (TaskQlctkt.is_duong_day_moi == True)
+        cond_vtci = and_(TaskQlctkt.is_duong_day_moi == True, is_vtc_expr)
+        cond_dd_other = and_(TaskQlctkt.is_duong_day_moi == True, ~is_vtc_expr)
         cond_ld = or_(
             gpon_lower == "đường dây có sẵn",
             TaskQlctkt.is_duong_day_moi == False,
             TaskQlctkt.is_duong_day_moi == None,
         )
-        # VTCI: TK VTCI ngày n (đường dây mới + địa chỉ chứa VTC)
-        cond_vtci = and_(
-            TaskQlctkt.is_duong_day_moi == True,
-            func.lower(func.coalesce(TaskQlctkt.dia_chi_lap_dat, "")).like("%vtc%"),
-        )
-        return cond_nt, cond_dd, cond_vtci, cond_ld, cond_td
+        return cond_nt, cond_dd, cond_vtci, cond_dd_other, cond_ld
 
     def compute_stats(
         self,
@@ -128,7 +123,7 @@ class NghiemThuTheoNgayReport(BaseReport):
         # 5-minute round bucket for cache key
         now_minute_bucket = (now.minute // 5) * 5
         time_bucket = f"{now.strftime('%Y%m%d%H')}{now_minute_bucket:02d}"
-        cache_key = f"{self.key}_v2_{selected_date}_qv{qlctkt_ver}_ov{org_ver}_{time_bucket}"
+        cache_key = f"{self.key}_v3_{selected_date}_qv{qlctkt_ver}_ov{org_ver}_{time_bucket}"
 
         with _cache_lock:
             if not bypass_cache and cache_key in _stats_cache:
@@ -142,27 +137,27 @@ class NghiemThuTheoNgayReport(BaseReport):
         else:
             date_kt_expr = func.date_format(TaskQlctkt.ngay_ket_thuc_thuc_te, "%Y-%m-%d")
 
-        cond_nt, cond_dd, cond_vtci, cond_ld, cond_td = self._build_conditions()
+        cond_nt, cond_dd, cond_vtci, cond_dd_other, cond_ld = self._build_conditions()
         cond_in_30d = and_(cond_nt, date_kt_expr >= oldest_day, date_kt_expr <= selected_date)
 
-        # Tổng 30 ngày (5 cột: NT, đd, VTCI, lđ, tđ)
+        # Tổng 30 ngày (PTM, ĐD tổng, VTCI, ĐD ngoài VTCI, lđ)
         query_cols = [
             TaskQlctkt.nv_key,
-            func.sum(case((cond_in_30d, 1), else_=0)).label("tong_nt"),
+            func.sum(case((cond_in_30d, 1), else_=0)).label("tong_ptm"),
             func.sum(case((and_(cond_in_30d, cond_dd), 1), else_=0)).label("tong_dd"),
             func.sum(case((and_(cond_in_30d, cond_vtci), 1), else_=0)).label("tong_vtci"),
+            func.sum(case((and_(cond_in_30d, cond_dd_other), 1), else_=0)).label("tong_dd_other"),
             func.sum(case((and_(cond_in_30d, cond_ld), 1), else_=0)).label("tong_ld"),
-            func.sum(case((and_(cond_in_30d, cond_td), 1), else_=0)).label("tong_td"),
         ]
 
-        # 30 ngày x 4 cột con = 120 cột
+        # 30 ngày x 4 cột con = 120 cột: PTM, VTCI, dd_other, lđ
         for d_str in past_30_days:
             prefix = f"d_{d_str.replace('-', '_')}"
             c_day = and_(cond_nt, date_kt_expr == d_str)
-            query_cols.append(func.sum(case((and_(c_day, cond_dd), 1), else_=0)).label(f"{prefix}_dd"))
+            query_cols.append(func.sum(case((c_day, 1), else_=0)).label(f"{prefix}_ptm"))
             query_cols.append(func.sum(case((and_(c_day, cond_vtci), 1), else_=0)).label(f"{prefix}_vtci"))
+            query_cols.append(func.sum(case((and_(c_day, cond_dd_other), 1), else_=0)).label(f"{prefix}_dd_other"))
             query_cols.append(func.sum(case((and_(c_day, cond_ld), 1), else_=0)).label(f"{prefix}_ld"))
-            query_cols.append(func.sum(case((and_(c_day, cond_td), 1), else_=0)).label(f"{prefix}_td"))
 
         agg_rows = db.query(*query_cols).filter(cond_in_30d).group_by(TaskQlctkt.nv_key).all()
 
@@ -175,17 +170,17 @@ class NghiemThuTheoNgayReport(BaseReport):
         day_sub_keys = []
         for d_str in past_30_days:
             prefix = f"d_{d_str.replace('-', '_')}"
-            day_sub_keys.extend([f"{prefix}_dd", f"{prefix}_vtci", f"{prefix}_ld", f"{prefix}_td"])
+            day_sub_keys.extend([f"{prefix}_ptm", f"{prefix}_vtci", f"{prefix}_dd_other", f"{prefix}_ld"])
 
         def _init_entry(key_name: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             e = {
                 "key_name": key_name,
                 "so_nv": 0,
-                "tong_nt": 0,
+                "tong_ptm": 0,
                 "tong_dd": 0,
                 "tong_vtci": 0,
+                "tong_dd_other": 0,
                 "tong_ld": 0,
-                "tong_td": 0,
             }
             for dk in day_sub_keys:
                 e[dk] = 0
@@ -194,7 +189,7 @@ class NghiemThuTheoNgayReport(BaseReport):
             return e
 
         def _bump_entry(target: Dict[str, Any], source: Dict[str, Any]):
-            for tk in ("tong_nt", "tong_dd", "tong_vtci", "tong_ld", "tong_td"):
+            for tk in ("tong_ptm", "tong_dd", "tong_vtci", "tong_dd_other", "tong_ld"):
                 target[tk] += source.get(tk, 0)
             for dk in day_sub_keys:
                 target[dk] += source.get(dk, 0)
@@ -283,11 +278,11 @@ class NghiemThuTheoNgayReport(BaseReport):
         for r in agg_rows:
             nv_key = r[0]
             metrics = {
-                "tong_nt": int(r[1] or 0),
+                "tong_ptm": int(r[1] or 0),
                 "tong_dd": int(r[2] or 0),
                 "tong_vtci": int(r[3] or 0),
-                "tong_ld": int(r[4] or 0),
-                "tong_td": int(r[5] or 0),
+                "tong_dd_other": int(r[4] or 0),
+                "tong_ld": int(r[5] or 0),
             }
             for idx, dk in enumerate(day_sub_keys):
                 metrics[dk] = int(r[6 + idx] or 0)
@@ -327,12 +322,12 @@ class NghiemThuTheoNgayReport(BaseReport):
 
         by_cluster = [c for c in cluster_map.values()]
         by_cluster.sort(key=lambda x: x["sort_order"])
-        if other_cluster["tong_nt"] > 0:
+        if other_cluster["tong_ptm"] > 0:
             by_cluster.append(other_cluster)
 
         by_team = [t for t in team_map.values()]
         by_team.sort(key=lambda x: (x.get("ma_cum") or "", x["sort_order"]))
-        if other_team["tong_nt"] > 0:
+        if other_team["tong_ptm"] > 0:
             by_team.append(other_team)
 
         by_employee = list(emp_map.values())
@@ -342,11 +337,11 @@ class NghiemThuTheoNgayReport(BaseReport):
 
         # Số liệu ngày hiện tại / ngày mốc (d0) cho thẻ tóm tắt
         d0_prefix = f"d_{selected_date.replace('-', '_')}"
-        summary["today_dd"] = int(summary.get(f"{d0_prefix}_dd", 0) or 0)
+        summary["today_ptm"] = int(summary.get(f"{d0_prefix}_ptm", 0) or 0)
         summary["today_vtci"] = int(summary.get(f"{d0_prefix}_vtci", 0) or 0)
+        summary["today_dd_other"] = int(summary.get(f"{d0_prefix}_dd_other", 0) or 0)
+        summary["today_dd"] = summary["today_vtci"] + summary["today_dd_other"]
         summary["today_ld"] = int(summary.get(f"{d0_prefix}_ld", 0) or 0)
-        summary["today_td"] = int(summary.get(f"{d0_prefix}_td", 0) or 0)
-        summary["today_nt"] = summary["today_dd"] + summary["today_ld"] + summary["today_td"]
 
         date_columns_meta = []
         for d_str in past_30_days:
@@ -386,7 +381,7 @@ class NghiemThuTheoNgayReport(BaseReport):
         db: Session,
         target_month: Optional[str] = None,
         target_date: Optional[str] = None,
-        metric: str = "tong_nt",
+        metric: str = "tong_ptm",
         filter_type: Optional[str] = None,
         filter_id: Optional[Any] = None,
         target_name: Optional[str] = None,
@@ -415,37 +410,38 @@ class NghiemThuTheoNgayReport(BaseReport):
         else:
             date_kt_expr = func.date_format(TaskQlctkt.ngay_ket_thuc_thuc_te, "%Y-%m-%d")
 
-        cond_nt, cond_dd, cond_vtci, cond_ld, cond_td = self._build_conditions()
+        cond_nt, cond_dd, cond_vtci, cond_dd_other, cond_ld = self._build_conditions()
         cond_in_30d = and_(cond_nt, date_kt_expr >= oldest_day, date_kt_expr <= selected_date)
 
         q = db.query(TaskQlctkt).filter(cond_nt)
 
-        m_low = (metric or "tong_nt").lower().strip()
-        if m_low == "tong_nt":
+        m_low = (metric or "tong_ptm").lower().strip()
+        if m_low in ("tong_ptm", "tong_nt"):
             q = q.filter(cond_in_30d)
         elif m_low == "tong_dd":
             q = q.filter(cond_in_30d, cond_dd)
         elif m_low == "tong_vtci":
             q = q.filter(cond_in_30d, cond_vtci)
+        elif m_low == "tong_dd_other":
+            q = q.filter(cond_in_30d, cond_dd_other)
         elif m_low == "tong_ld":
             q = q.filter(cond_in_30d, cond_ld)
-        elif m_low == "tong_td":
-            q = q.filter(cond_in_30d, cond_td)
         elif m_low.startswith("d_"):
-            # d_YYYY_MM_DD_sub
+            # d_YYYY_MM_DD_sub (sub may be dd_other, ptm, vtci, dd, ld)
             parts = m_low.split("_")
             if len(parts) >= 5:
                 day_target = f"{parts[1]}-{parts[2]}-{parts[3]}"
-                sub = parts[4]
+                sub = "_".join(parts[4:])
                 q = q.filter(date_kt_expr == day_target)
-                if sub == "dd":
-                    q = q.filter(cond_dd)
-                elif sub == "vtci":
+                if sub == "vtci":
                     q = q.filter(cond_vtci)
+                elif sub == "dd_other":
+                    q = q.filter(cond_dd_other)
+                elif sub == "dd":
+                    q = q.filter(cond_dd)
                 elif sub == "ld":
                     q = q.filter(cond_ld)
-                elif sub == "td":
-                    q = q.filter(cond_td)
+                # 'ptm' keeps all cond_nt on day_target
             else:
                 day_target = m_low[2:].replace("_", "-")
                 q = q.filter(date_kt_expr == day_target)

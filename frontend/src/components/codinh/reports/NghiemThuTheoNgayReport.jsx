@@ -5,34 +5,28 @@ import LevelTable from '../shared/LevelTable';
 export function getNghiemThuTheoNgayCardKpis(summary = {}) {
   return [
     {
-      label: 'NT NGÀY',
-      value: (Number(summary.today_nt) || 0).toLocaleString(),
+      label: 'PTM NGÀY',
+      value: (Number(summary.today_ptm) || 0).toLocaleString(),
       variant: 'success',
-      tooltip: 'Tổng công việc đã nghiệm thu ngày hiện tại',
+      tooltip: 'Tổng phát triển mới / nghiệm thu ngày hiện tại (= ĐD + lđ)',
     },
     {
       label: 'ĐD',
       value: (Number(summary.today_dd) || 0).toLocaleString(),
       variant: 'primary',
-      tooltip: 'Đường dây mới (trừ thay đổi địa chỉ)',
+      tooltip: 'Đường dây mới (= VTCI + Ngoài VTCI)',
     },
     {
       label: 'VTCI',
       value: (Number(summary.today_vtci) || 0).toLocaleString(),
       variant: 'purple',
-      tooltip: 'TK VTCI (đường dây mới tại địa chỉ VTC)',
+      tooltip: 'ĐD tại địa chỉ VTC',
     },
     {
       label: 'LĐ',
       value: (Number(summary.today_ld) || 0).toLocaleString(),
       variant: 'cyan',
       tooltip: 'Lắp đặt thiết bị (GPON = đường dây có sẵn)',
-    },
-    {
-      label: 'TĐ',
-      value: (Number(summary.today_td) || 0).toLocaleString(),
-      variant: 'warning',
-      tooltip: 'Triển khai thay đổi địa chỉ lắp đặt (GPON = đường dây mới)',
     },
   ];
 }
@@ -50,18 +44,18 @@ const baseThStyle = {
 const DAY_DIVIDER_BORDER = '2px solid rgba(139, 92, 246, 0.28)';
 
 export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta = []) {
-  // 1. Nhóm cột Tổng (30 ngày) ở đầu bảng: NT, đd, VTCI, lđ, tđ
+  // 1. Nhóm cột Tổng (30 ngày) ở đầu bảng: PTM, ĐD (VTCI | [trống]), lđ
   const cols = [
     {
-      key: 'tong_nt',
-      label: 'NT',
-      exportLabel: 'Tổng 30N - NT',
+      key: 'tong_ptm',
+      label: 'PTM',
+      exportLabel: 'Tổng 30N - PTM',
       align: 'right',
       width: '44px',
       variant: 'success',
-      drilldownMetric: 'tong_nt',
+      drilldownMetric: 'tong_ptm',
       sortable: true,
-      tooltip: 'Tổng Nghiệm thu trong 30 ngày (= đd + lđ + tđ)',
+      tooltip: 'Tổng Phát triển mới / Nghiệm thu 30 ngày (= ĐD + lđ)',
       headerStyle: {
         ...baseThStyle,
         width: '44px',
@@ -73,34 +67,15 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
       },
     },
     {
-      key: 'tong_dd',
-      label: 'đd',
-      exportLabel: 'Tổng 30N - đd',
-      align: 'right',
-      width: '40px',
-      drilldownMetric: 'tong_dd',
-      sortable: true,
-      tooltip: 'Tổng Đường dây (30 ngày): đường dây mới (loại trừ thay đổi địa chỉ)',
-      headerStyle: {
-        ...baseThStyle,
-        width: '40px',
-        minWidth: '36px',
-        maxWidth: '48px',
-        background: 'rgba(59, 130, 246, 0.12)',
-        color: 'var(--brand-primary)',
-        fontWeight: 800,
-      },
-    },
-    {
       key: 'tong_vtci',
       label: 'VTCI',
-      exportLabel: 'Tổng 30N - VTCI',
+      exportLabel: 'Tổng 30N - ĐD (VTCI)',
       align: 'right',
       width: '42px',
       variant: 'purple',
       drilldownMetric: 'tong_vtci',
       sortable: true,
-      tooltip: 'Tổng TK VTCI (30 ngày): đường dây mới tại địa chỉ có VTC',
+      tooltip: 'Tổng ĐD - VTCI (30 ngày): đường dây mới tại địa chỉ có VTC',
       headerStyle: {
         ...baseThStyle,
         width: '42px',
@@ -109,6 +84,25 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
         background: 'rgba(139, 92, 246, 0.14)',
         color: '#7c3aed',
         fontWeight: 800,
+      },
+    },
+    {
+      key: 'tong_dd_other',
+      label: '',
+      exportLabel: 'Tổng 30N - ĐD (Ngoài VTCI)',
+      align: 'right',
+      width: '40px',
+      drilldownMetric: 'tong_dd_other',
+      sortable: true,
+      tooltip: 'Tổng ĐD ngoài VTCI (30 ngày): đường dây mới không phải VTC',
+      headerStyle: {
+        ...baseThStyle,
+        width: '40px',
+        minWidth: '36px',
+        maxWidth: '48px',
+        background: 'rgba(59, 130, 246, 0.08)',
+        color: 'var(--brand-primary)',
+        fontWeight: 700,
       },
     },
     {
@@ -129,33 +123,13 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
         background: 'rgba(6, 182, 212, 0.12)',
         color: '#0891b2',
         fontWeight: 800,
-      },
-    },
-    {
-      key: 'tong_td',
-      label: 'tđ',
-      exportLabel: 'Tổng 30N - tđ',
-      align: 'right',
-      width: '40px',
-      variant: 'warning',
-      drilldownMetric: 'tong_td',
-      sortable: true,
-      tooltip: 'Tổng Triển khai thay đổi địa chỉ lắp đặt (30 ngày): đường dây mới',
-      headerStyle: {
-        ...baseThStyle,
-        width: '40px',
-        minWidth: '36px',
-        maxWidth: '48px',
-        background: 'rgba(245, 158, 11, 0.14)',
-        color: 'var(--warning-dark)',
-        fontWeight: 800,
         borderRight: DAY_DIVIDER_BORDER,
       },
       cellStyle: { borderRight: DAY_DIVIDER_BORDER },
     },
   ];
 
-  // 2. 30 ngày, mỗi ngày có 4 cột con viết tắt: đd, VTCI, lđ, tđ
+  // 2. 30 ngày, mỗi ngày có 4 cột lá: PTM, VTCI (thuộc ĐD), [trống] (thuộc ĐD), lđ
   dateColumnsMeta.forEach((d) => {
     const isWeekend = d.day_of_week === 5 || d.day_of_week === 6;
     const isToday = Boolean(d.is_today);
@@ -163,9 +137,9 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
     const shortDay = d.label || d.date;
     const baseSubStyle = {
       ...baseThStyle,
-      width: '32px',
+      width: '34px',
       minWidth: '30px',
-      maxWidth: '38px',
+      maxWidth: '40px',
       background: isToday
         ? 'rgba(139, 92, 246, 0.10)'
         : isWeekend
@@ -175,35 +149,51 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
 
     cols.push(
       {
-        key: `${d.key}_dd`,
-        label: 'đd',
-        exportLabel: `${shortDay} - đd`,
+        key: `${d.key}_ptm`,
+        label: 'PTM',
+        exportLabel: `${shortDay} - PTM`,
         align: 'right',
-        width: '32px',
-        drilldownMetric: `${d.key}_dd`,
+        width: '34px',
+        variant: 'success',
+        drilldownMetric: `${d.key}_ptm`,
         sortable: true,
-        tooltip: `Đường dây nghiệm thu ngày ${dayLabel}`,
+        tooltip: `PTM / Tổng Nghiệm thu ngày ${dayLabel} (= ĐD + lđ)`,
         headerStyle: {
           ...baseSubStyle,
-          color: 'var(--brand-primary)',
+          color: 'var(--success-dark)',
+          fontWeight: 800,
         },
       },
       {
         key: `${d.key}_vtci`,
         label: 'VTCI',
-        exportLabel: `${shortDay} - VTCI`,
+        exportLabel: `${shortDay} - ĐD (VTCI)`,
         align: 'right',
         width: '36px',
         variant: 'purple',
         drilldownMetric: `${d.key}_vtci`,
         sortable: true,
-        tooltip: `TK VTCI ngày ${dayLabel}`,
+        tooltip: `ĐD - VTCI ngày ${dayLabel}`,
         headerStyle: {
           ...baseSubStyle,
           width: '36px',
           minWidth: '34px',
           maxWidth: '42px',
           color: '#7c3aed',
+        },
+      },
+      {
+        key: `${d.key}_dd_other`,
+        label: '',
+        exportLabel: `${shortDay} - ĐD (Ngoài VTCI)`,
+        align: 'right',
+        width: '34px',
+        drilldownMetric: `${d.key}_dd_other`,
+        sortable: true,
+        tooltip: `ĐD ngoài VTCI ngày ${dayLabel}`,
+        headerStyle: {
+          ...baseSubStyle,
+          color: 'var(--brand-primary)',
         },
       },
       {
@@ -219,21 +209,6 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
         headerStyle: {
           ...baseSubStyle,
           color: '#0891b2',
-        },
-      },
-      {
-        key: `${d.key}_td`,
-        label: 'tđ',
-        exportLabel: `${shortDay} - tđ`,
-        align: 'right',
-        width: '32px',
-        variant: 'warning',
-        drilldownMetric: `${d.key}_td`,
-        sortable: true,
-        tooltip: `Thay đổi địa chỉ (GPON = đường dây mới) ngày ${dayLabel}`,
-        headerStyle: {
-          ...baseSubStyle,
-          color: 'var(--warning-dark)',
           borderRight: DAY_DIVIDER_BORDER,
         },
         cellStyle: { borderRight: DAY_DIVIDER_BORDER },
@@ -242,6 +217,222 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
   });
 
   return cols;
+}
+
+export function buildNghiemThuMultiTierHeaders(dateColumnsMeta = []) {
+  const tier1 = [
+    {
+      key: 't1_total',
+      isGroup: true,
+      colSpan: 4,
+      label: 'Tổng (30 ngày)',
+      tooltip: 'Tổng cộng 30 ngày gần nhất',
+      style: {
+        background: 'rgba(16, 185, 129, 0.16)',
+        color: 'var(--success-dark)',
+        fontSize: '0.72rem',
+        padding: '4px 6px',
+        borderRight: DAY_DIVIDER_BORDER,
+      },
+    },
+  ];
+
+  const tier2 = [
+    {
+      key: 't2_tong_ptm',
+      rowSpan: 2,
+      colSpan: 1,
+      label: 'PTM',
+      sortKey: 'tong_ptm',
+      align: 'right',
+      width: '44px',
+      tooltip: 'Tổng Phát triển mới / Nghiệm thu 30 ngày (= ĐD + lđ)',
+      style: {
+        ...baseThStyle,
+        background: 'rgba(16, 185, 129, 0.14)',
+        color: 'var(--success-dark)',
+        fontWeight: 800,
+      },
+    },
+    {
+      key: 't2_tong_dd',
+      isGroup: true,
+      colSpan: 2,
+      rowSpan: 1,
+      label: 'ĐD',
+      tooltip: 'Đường dây mới (gồm VTCI và ngoài VTCI)',
+      style: {
+        ...baseThStyle,
+        background: 'rgba(59, 130, 246, 0.12)',
+        color: 'var(--brand-primary)',
+        fontWeight: 800,
+      },
+    },
+    {
+      key: 't2_tong_ld',
+      rowSpan: 2,
+      colSpan: 1,
+      label: 'lđ',
+      sortKey: 'tong_ld',
+      align: 'right',
+      width: '40px',
+      tooltip: 'Tổng Lắp đặt thiết bị (GPON = đường dây có sẵn)',
+      style: {
+        ...baseThStyle,
+        background: 'rgba(6, 182, 212, 0.12)',
+        color: '#0891b2',
+        fontWeight: 800,
+        borderRight: DAY_DIVIDER_BORDER,
+      },
+    },
+  ];
+
+  const tier3 = [
+    {
+      key: 't3_tong_vtci',
+      label: 'VTCI',
+      sortKey: 'tong_vtci',
+      align: 'right',
+      width: '42px',
+      tooltip: 'Tổng ĐD - VTCI (30 ngày)',
+      style: {
+        ...baseThStyle,
+        background: 'rgba(139, 92, 246, 0.14)',
+        color: '#7c3aed',
+        fontWeight: 800,
+      },
+    },
+    {
+      key: 't3_tong_dd_other',
+      label: '',
+      sortKey: 'tong_dd_other',
+      align: 'right',
+      width: '40px',
+      tooltip: 'Tổng ĐD ngoài VTCI (30 ngày)',
+      style: {
+        ...baseThStyle,
+        background: 'rgba(59, 130, 246, 0.08)',
+        color: 'var(--brand-primary)',
+      },
+    },
+  ];
+
+  dateColumnsMeta.forEach((d, idx) => {
+    const isWeekend = d.day_of_week === 5 || d.day_of_week === 6;
+    const isToday = Boolean(d.is_today);
+    const dayLabel = d.full_date_vn || d.date;
+
+    let bg = idx % 2 === 0 ? 'rgba(59, 130, 246, 0.11)' : 'rgba(59, 130, 246, 0.05)';
+    let color = 'var(--brand-primary)';
+    if (isToday) {
+      bg = 'rgba(139, 92, 246, 0.18)';
+      color = '#7c3aed';
+    } else if (isWeekend) {
+      bg = 'rgba(100, 116, 139, 0.14)';
+      color = 'var(--text-secondary)';
+    }
+
+    const subBg = isToday
+      ? 'rgba(139, 92, 246, 0.10)'
+      : isWeekend
+      ? 'rgba(100, 116, 139, 0.08)'
+      : 'rgba(59, 130, 246, 0.04)';
+
+    tier1.push({
+      key: `t1_${d.key}`,
+      isGroup: true,
+      colSpan: 4,
+      label: isToday ? `${d.label} (Nay)` : d.label,
+      tooltip: `Số liệu nghiệm thu ngày ${dayLabel}`,
+      style: {
+        background: bg,
+        color,
+        fontSize: '0.70rem',
+        padding: '4px 4px',
+        borderRight: DAY_DIVIDER_BORDER,
+      },
+    });
+
+    tier2.push(
+      {
+        key: `t2_${d.key}_ptm`,
+        rowSpan: 2,
+        colSpan: 1,
+        label: 'PTM',
+        sortKey: `${d.key}_ptm`,
+        align: 'right',
+        width: '34px',
+        tooltip: `PTM / Tổng Nghiệm thu ngày ${dayLabel} (= ĐD + lđ)`,
+        style: {
+          ...baseThStyle,
+          background: subBg,
+          color: 'var(--success-dark)',
+          fontWeight: 800,
+        },
+      },
+      {
+        key: `t2_${d.key}_dd`,
+        isGroup: true,
+        colSpan: 2,
+        rowSpan: 1,
+        label: 'ĐD',
+        tooltip: `Đường dây mới ngày ${dayLabel} (gồm VTCI và ngoài VTCI)`,
+        style: {
+          ...baseThStyle,
+          background: subBg,
+          color: 'var(--brand-primary)',
+          fontWeight: 800,
+        },
+      },
+      {
+        key: `t2_${d.key}_ld`,
+        rowSpan: 2,
+        colSpan: 1,
+        label: 'lđ',
+        sortKey: `${d.key}_ld`,
+        align: 'right',
+        width: '32px',
+        tooltip: `Lắp đặt (GPON = đường dây có sẵn) ngày ${dayLabel}`,
+        style: {
+          ...baseThStyle,
+          background: subBg,
+          color: '#0891b2',
+          borderRight: DAY_DIVIDER_BORDER,
+        },
+      }
+    );
+
+    tier3.push(
+      {
+        key: `t3_${d.key}_vtci`,
+        label: 'VTCI',
+        sortKey: `${d.key}_vtci`,
+        align: 'right',
+        width: '36px',
+        tooltip: `ĐD - VTCI ngày ${dayLabel}`,
+        style: {
+          ...baseThStyle,
+          background: subBg,
+          color: '#7c3aed',
+        },
+      },
+      {
+        key: `t3_${d.key}_dd_other`,
+        label: '',
+        sortKey: `${d.key}_dd_other`,
+        align: 'right',
+        width: '34px',
+        tooltip: `ĐD ngoài VTCI ngày ${dayLabel}`,
+        style: {
+          ...baseThStyle,
+          background: subBg,
+          color: 'var(--brand-primary)',
+        },
+      }
+    );
+  });
+
+  return [tier1, tier2, tier3];
 }
 
 export default function NghiemThuTheoNgayReport({
@@ -265,55 +456,8 @@ export default function NghiemThuTheoNgayReport({
     return buildNghiemThuTheoNgayColumns(activeDate, dateColumnsMeta);
   }, [activeDate, dateColumnsMeta]);
 
-  const groupedColumnsConfig = useMemo(() => {
-    const groups = [
-      {
-        groupName: 'Tổng (30 ngày)',
-        groupColumns: ['tong_nt', 'tong_dd', 'tong_vtci', 'tong_ld', 'tong_td'],
-        groupStyle: {
-          background: 'rgba(16, 185, 129, 0.16)',
-          color: 'var(--success-dark)',
-          fontWeight: 800,
-          textAlign: 'center',
-          fontSize: '0.72rem',
-          padding: '4px 6px',
-          lineHeight: '1.2',
-          borderRight: DAY_DIVIDER_BORDER,
-        },
-      },
-    ];
-
-    dateColumnsMeta.forEach((d, idx) => {
-      const isWeekend = d.day_of_week === 5 || d.day_of_week === 6;
-      const isToday = Boolean(d.is_today);
-      let bg = idx % 2 === 0 ? 'rgba(59, 130, 246, 0.11)' : 'rgba(59, 130, 246, 0.05)';
-      let color = 'var(--brand-primary)';
-
-      if (isToday) {
-        bg = 'rgba(139, 92, 246, 0.18)';
-        color = '#7c3aed';
-      } else if (isWeekend) {
-        bg = 'rgba(100, 116, 139, 0.14)';
-        color = 'var(--text-secondary)';
-      }
-
-      groups.push({
-        groupName: isToday ? `${d.label} (Nay)` : d.label,
-        groupColumns: [`${d.key}_dd`, `${d.key}_vtci`, `${d.key}_ld`, `${d.key}_td`],
-        groupStyle: {
-          background: bg,
-          color: color,
-          fontWeight: 800,
-          textAlign: 'center',
-          fontSize: '0.70rem',
-          padding: '4px 4px',
-          lineHeight: '1.2',
-          borderRight: DAY_DIVIDER_BORDER,
-        },
-      });
-    });
-
-    return groups;
+  const multiTierHeaderRows = useMemo(() => {
+    return buildNghiemThuMultiTierHeaders(dateColumnsMeta);
   }, [dateColumnsMeta]);
 
   const shiftDay = (dateStr, days) => {
@@ -414,9 +558,9 @@ export default function NghiemThuTheoNgayReport({
               gap: '4px',
               marginLeft: '6px',
             }}
-            title="Chú thích viết tắt: đd = Đường dây mới (trừ thay đổi ĐC) | VTCI = Đường dây mới VTC | lđ = Lắp đặt (đường dây có sẵn) | tđ = Thay đổi địa chỉ (đường dây mới)"
+            title="Chú thích: PTM = Tổng nghiệm thu (= ĐD + lđ) | ĐD gồm VTCI và cột trống (ĐD ngoài VTCI) | lđ = GPON đường dây có sẵn"
           >
-            <Layers size={13} /> <strong>đd</strong>: Đường dây • <strong>lđ</strong>: Có sẵn • <strong>tđ</strong>: Thay đổi ĐC (đd + lđ + tđ = NT)
+            <Layers size={13} /> <strong>PTM</strong>: Tổng NT • <strong>ĐD</strong> (VTCI | Ngoài VTCI) • <strong>lđ</strong>: Có sẵn
           </span>
           {statsData?.last_data_update_vn && (
             <span
@@ -510,7 +654,7 @@ export default function NghiemThuTheoNgayReport({
         rows={rows}
         summary={summary}
         metricColumns={columns}
-        groupedColumnsConfig={groupedColumnsConfig}
+        multiTierHeaderRows={multiTierHeaderRows}
         onDrilldown={onDrilldown}
         orgMetadata={orgMetadata}
         emptyOrg={emptyOrg}

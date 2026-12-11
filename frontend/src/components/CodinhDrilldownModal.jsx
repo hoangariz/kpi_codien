@@ -48,31 +48,34 @@ function getStatusBadgeClass(status) {
 function getMetricLabel(metric) {
   if (metric && metric.startsWith('d_')) {
     const parts = metric.substring(2).split('_');
-    if (parts.length === 4) {
+    if (parts.length >= 4) {
       const dateStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+      const subKey = parts.slice(3).join('_');
       const subMap = {
-        dd: 'Đường Dây Nghiệm Thu',
-        vtci: 'TK VTCI',
+        ptm: 'PTM / Tổng Nghiệm Thu',
+        dd: 'Đường Dây Nghiệm Thu (ĐD)',
+        vtci: 'ĐD - VTCI',
+        dd_other: 'ĐD (Ngoài VTCI)',
         ld: 'Lắp Đặt (ĐD Có Sẵn)',
-        td: 'Thay Đổi ĐC (ĐD Mới)',
       };
-      return `${subMap[parts[3]] || 'Nghiệm Thu'} Ngày ${dateStr}`;
+      return `${subMap[subKey] || 'Nghiệm Thu'} Ngày ${dateStr}`;
     }
     if (parts.length === 3) {
       return `Tồn Tạo Ngày ${parts[2]}/${parts[1]}/${parts[0]}`;
     }
   }
   switch ((metric || '').toLowerCase()) {
+    case 'tong_ptm':
     case 'tong_nt':
-      return 'Tổng Nghiệm Thu (30 Ngày)';
+      return 'Tổng PTM / Nghiệm Thu (30 Ngày)';
     case 'tong_dd':
       return 'Tổng Đường Dây Nghiệm Thu (30 Ngày)';
     case 'tong_vtci':
-      return 'Tổng TK VTCI (30 Ngày)';
+      return 'Tổng ĐD - VTCI (30 Ngày)';
+    case 'tong_dd_other':
+      return 'Tổng ĐD Ngoài VTCI (30 Ngày)';
     case 'tong_ld':
       return 'Tổng Lắp Đặt ĐD Có Sẵn (30 Ngày)';
-    case 'tong_td':
-      return 'Tổng Thay Đổi Địa Chỉ ĐD Mới (30 Ngày)';
     case 'gt_30d':
       return 'Tồn Tạo > 30 Ngày';
     case 'closed':

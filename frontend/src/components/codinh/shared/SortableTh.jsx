@@ -43,7 +43,7 @@ export default function SortableTh({
         }}
       >
         <span style={{ flex: 1, textAlign: align, lineHeight: 1.15 }}>{label}</span>
-        {isClickable && (
+        {isClickable && (label !== '' || isSorted) && (
           <span
             style={{
               fontSize: '0.62rem',

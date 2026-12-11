@@ -37,6 +37,7 @@ export default function LevelTable({
   availableMonths = [],
   statsData = null,
   groupedColumnsConfig = null,
+  multiTierHeaderRows = null,
   selectedDate = '',
   onDateChange = null,
 }) {
@@ -256,7 +257,7 @@ export default function LevelTable({
       'ton_truoc', 'phat_sinh', 'xu_ly', 'ton_su_co', 'ton_tk', 'ton_su_co_tk',
       'tac_vu_dong_n', 'lt_24h', 'gt_24h', 'lte_3h', 'h3_24', 'h24_48', 'h48_72', 'gt_72h', 'tam_dung', 'tong', 'hot',
       'soc_tong', 'soc_gt_72h', 'htdv_tong', 'htdv_qua_han', 'htdv_gt_72h',
-      'tong_nt', 'tong_dd', 'tong_vtci', 'tong_ld', 'tong_td',
+      'tong_ptm', 'tong_dd', 'tong_vtci', 'tong_dd_other', 'tong_ld',
     ];
     coreFields.forEach((k) => {
       if (sum[k] === undefined) {
@@ -799,14 +800,14 @@ export default function LevelTable({
           /* Nghiệm thu theo ngày Mini Strip (Tổng 30 ngày) */
           <>
             <div
-              onClick={() => triggerDrilldown('tong_nt')}
+              onClick={() => triggerDrilldown('tong_ptm')}
               className="cell-clickable"
               style={{ background: 'rgba(16, 185, 129, 0.1)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
-              title="Nhấn để xem chi tiết Tổng Nghiệm Thu 30 ngày (= đd + lđ + tđ)"
+              title="Nhấn để xem chi tiết PTM / Nghiệm thu 30 ngày (= ĐD + lđ)"
             >
-              <span style={{ fontSize: '0.68rem', color: 'var(--success-dark)', display: 'block' }}>Tổng NT (30 ngày)</span>
+              <span style={{ fontSize: '0.68rem', color: 'var(--success-dark)', display: 'block' }}>PTM (30 ngày)</span>
               <strong style={{ fontSize: '1.15rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
-                {activeSummary.tong_nt ?? 0}
+                {activeSummary.tong_ptm ?? 0}
               </strong>
             </div>
 
@@ -814,11 +815,11 @@ export default function LevelTable({
               onClick={() => triggerDrilldown('tong_dd')}
               className="cell-clickable"
               style={{ background: 'rgba(59, 130, 246, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
-              title="Nhấn để xem chi tiết Đường Dây mới (loại trừ thay đổi địa chỉ)"
+              title="Nhấn để xem chi tiết Tổng ĐD (VTCI + Ngoài VTCI)"
             >
-              <span style={{ fontSize: '0.68rem', color: 'var(--brand-primary)', display: 'block' }}>Đường dây (đd)</span>
+              <span style={{ fontSize: '0.68rem', color: 'var(--brand-primary)', display: 'block' }}>Tổng ĐD</span>
               <strong style={{ fontSize: '1.15rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
-                {activeSummary.tong_dd ?? 0}
+                {(activeSummary.tong_vtci ?? 0) + (activeSummary.tong_dd_other ?? 0)}
               </strong>
             </div>
 
@@ -826,11 +827,23 @@ export default function LevelTable({
               onClick={() => triggerDrilldown('tong_vtci')}
               className="cell-clickable"
               style={{ background: 'rgba(139, 92, 246, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
-              title="Nhấn để xem chi tiết TK VTCI (đường dây mới tại địa chỉ VTC)"
+              title="Nhấn để xem chi tiết ĐD - VTCI"
             >
-              <span style={{ fontSize: '0.68rem', color: '#7c3aed', display: 'block' }}>TK VTCI</span>
+              <span style={{ fontSize: '0.68rem', color: '#7c3aed', display: 'block' }}>ĐD - VTCI</span>
               <strong style={{ fontSize: '1.15rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
                 {activeSummary.tong_vtci ?? 0}
+              </strong>
+            </div>
+
+            <div
+              onClick={() => triggerDrilldown('tong_dd_other')}
+              className="cell-clickable"
+              style={{ background: 'rgba(59, 130, 246, 0.05)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết ĐD ngoài VTCI"
+            >
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', display: 'block' }}>ĐD (Ngoài VTCI)</span>
+              <strong style={{ fontSize: '1.15rem', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_dd_other ?? 0}
               </strong>
             </div>
 
@@ -843,18 +856,6 @@ export default function LevelTable({
               <span style={{ fontSize: '0.68rem', color: '#0891b2', display: 'block' }}>Lắp đặt (lđ)</span>
               <strong style={{ fontSize: '1.15rem', color: '#0891b2', fontFamily: 'var(--font-mono)' }}>
                 {activeSummary.tong_ld ?? 0}
-              </strong>
-            </div>
-
-            <div
-              onClick={() => triggerDrilldown('tong_td')}
-              className="cell-clickable"
-              style={{ background: 'rgba(245, 158, 11, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
-              title="Nhấn để xem chi tiết Thay đổi địa chỉ lắp đặt (GPON = đường dây mới)"
-            >
-              <span style={{ fontSize: '0.68rem', color: 'var(--warning-dark)', display: 'block' }}>Thay đổi ĐC (tđ)</span>
-              <strong style={{ fontSize: '1.15rem', color: 'var(--warning-dark)', fontFamily: 'var(--font-mono)' }}>
-                {activeSummary.tong_td ?? 0}
               </strong>
             </div>
           </>
@@ -1548,7 +1549,70 @@ export default function LevelTable({
       >
         <table className={`excel-table ${reportKey === 'qlctkt_trien_khai' || reportKey === 'tong_hop_su_co' || reportKey === 'nghiem_thu_theo_ngay' ? 'qlctkt-table' : ''}`} style={{ width: 'max-content', borderCollapse: 'collapse', tableLayout: 'auto' }}>
           <thead>
-            {groupedColumnsConfig ? (() => {
+            {multiTierHeaderRows && multiTierHeaderRows.length > 0 ? (
+              multiTierHeaderRows.map((tierCells, tierIdx) => (
+                <tr key={`tier_${tierIdx}`}>
+                  {tierIdx === 0 && (
+                    <>
+                      <th rowSpan={multiTierHeaderRows.length} className="col-stt" style={{ width: '38px', whiteSpace: 'nowrap' }}>
+                        STT
+                      </th>
+                      {orgCols.map((col, idx) => {
+                        const isName = col.isNameCol || idx === 0;
+                        return (
+                          <SortableTh
+                            key={col.key}
+                            rowSpan={multiTierHeaderRows.length}
+                            label={col.label}
+                            sortKey={col.sortable ? col.key : null}
+                            currentSortKey={sortKey}
+                            currentSortOrder={sortOrder}
+                            onSort={handleSort}
+                            align={col.align || 'left'}
+                            width={isName ? '1%' : col.width}
+                            className={isName ? 'col-name' : ''}
+                            style={isName ? { width: '1%', whiteSpace: 'nowrap', padding: '5px 12px' } : {}}
+                          />
+                        );
+                      })}
+                    </>
+                  )}
+                  {tierCells.map((cell) =>
+                    cell.isGroup ? (
+                      <th
+                        key={cell.key}
+                        colSpan={cell.colSpan || 1}
+                        rowSpan={cell.rowSpan || 1}
+                        title={cell.tooltip}
+                        style={{
+                          textAlign: 'center',
+                          fontWeight: 800,
+                          borderBottom: '1px solid var(--border-color)',
+                          ...(cell.style || {}),
+                        }}
+                      >
+                        {cell.label}
+                      </th>
+                    ) : (
+                      <SortableTh
+                        key={cell.key}
+                        rowSpan={cell.rowSpan || 1}
+                        colSpan={cell.colSpan || 1}
+                        label={cell.label}
+                        sortKey={cell.sortKey || null}
+                        currentSortKey={sortKey}
+                        currentSortOrder={sortOrder}
+                        onSort={handleSort}
+                        align={cell.align || 'right'}
+                        width={cell.width}
+                        tooltip={cell.tooltip}
+                        style={cell.style || {}}
+                      />
+                    )
+                  )}
+                </tr>
+              ))
+            ) : groupedColumnsConfig ? (() => {
               const groupsList = Array.isArray(groupedColumnsConfig)
                 ? groupedColumnsConfig
                 : (Array.isArray(groupedColumnsConfig.groups) ? groupedColumnsConfig.groups : [groupedColumnsConfig]);

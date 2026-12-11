@@ -131,7 +131,7 @@ export default function ReportCards({
                   </div>
                 </div>
               ) : isNghiemThuTheoNgay ? (
-                /* MINI KPI CHO NGHIỆM THU THEO NGÀY (SỐ LIỆU NGÀY HIỆN TẠI: NT, ĐD, VTCI, LĐ, TĐ) */
+                /* MINI KPI CHO NGHIỆM THU THEO NGÀY (SỐ LIỆU NGÀY HIỆN TẠI: PTM, ĐD, VTCI, LĐ) */
                 (() => {
                   const selDateParts = rep.selected_date ? String(rep.selected_date).split('-') : [];
                   const dayTag = selDateParts.length === 3 ? `${selDateParts[2]}/${selDateParts[1]}` : 'NGÀY';
@@ -140,7 +140,7 @@ export default function ReportCards({
                       className="card-kpi-summary-row"
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(5, 1fr)',
+                        gridTemplateColumns: 'repeat(4, 1fr)',
                         gap: '4px',
                         padding: '8px 4px',
                         borderRadius: 'var(--radius-md)',
@@ -151,29 +151,29 @@ export default function ReportCards({
                         marginTop: '8px',
                       }}
                     >
-                      <div title={`Tổng nghiệm thu ngày ${rep.selected_date || 'hiện tại'} (= đd + lđ + tđ)`}>
+                      <div title={`Tổng phát triển mới / nghiệm thu ngày ${rep.selected_date || 'hiện tại'} (= ĐD + lđ)`}>
                         <span style={{ fontSize: '0.60rem', color: 'var(--success-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
-                          NT {dayTag}
+                          PTM {dayTag}
                         </span>
-                        <strong style={{ fontSize: '0.82rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
-                          {(Number(rep.today_nt) || 0).toLocaleString()}
+                        <strong style={{ fontSize: '0.84rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_ptm) || 0).toLocaleString()}
                         </strong>
                       </div>
 
-                      <div title={`Đường dây mới ngày ${rep.selected_date || 'hiện tại'} (trừ thay đổi địa chỉ)`}>
+                      <div title={`Đường dây mới ngày ${rep.selected_date || 'hiện tại'} (VTCI + Ngoài VTCI)`}>
                         <span style={{ fontSize: '0.60rem', color: 'var(--brand-primary)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
                           ĐD
                         </span>
-                        <strong style={{ fontSize: '0.82rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
+                        <strong style={{ fontSize: '0.84rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
                           {(Number(rep.today_dd) || 0).toLocaleString()}
                         </strong>
                       </div>
 
-                      <div title={`TK VTCI ngày ${rep.selected_date || 'hiện tại'}`}>
+                      <div title={`ĐD - VTCI ngày ${rep.selected_date || 'hiện tại'}`}>
                         <span style={{ fontSize: '0.60rem', color: '#7c3aed', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
                           VTCI
                         </span>
-                        <strong style={{ fontSize: '0.82rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
+                        <strong style={{ fontSize: '0.84rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
                           {(Number(rep.today_vtci) || 0).toLocaleString()}
                         </strong>
                       </div>
@@ -182,17 +182,8 @@ export default function ReportCards({
                         <span style={{ fontSize: '0.60rem', color: '#0891b2', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
                           LĐ
                         </span>
-                        <strong style={{ fontSize: '0.82rem', color: '#0891b2', fontFamily: 'var(--font-mono)' }}>
+                        <strong style={{ fontSize: '0.84rem', color: '#0891b2', fontFamily: 'var(--font-mono)' }}>
                           {(Number(rep.today_ld) || 0).toLocaleString()}
-                        </strong>
-                      </div>
-
-                      <div title={`Thay đổi địa chỉ lắp đặt ngày ${rep.selected_date || 'hiện tại'} (GPON = đường dây mới)`}>
-                        <span style={{ fontSize: '0.60rem', color: 'var(--warning-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
-                          TĐ
-                        </span>
-                        <strong style={{ fontSize: '0.82rem', color: 'var(--warning-dark)', fontFamily: 'var(--font-mono)' }}>
-                          {(Number(rep.today_td) || 0).toLocaleString()}
                         </strong>
                       </div>
                     </div>
