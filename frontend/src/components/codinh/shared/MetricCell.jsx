@@ -8,6 +8,7 @@ export default function MetricCell({
   align = 'center',
   formatNumber = true,
   showPlus = false,
+  cellStyle = null,
 }) {
   const numVal = typeof value === 'number' ? value : parseFloat(value) || 0;
   const isZero = numVal === 0;
@@ -87,7 +88,7 @@ export default function MetricCell({
     <td
       className={cellClass}
       onClick={isClickable ? onClick : undefined}
-      style={inlineStyle}
+      style={cellStyle ? { ...inlineStyle, ...cellStyle } : inlineStyle}
       title={isClickable ? 'Nhấn để xem danh sách WO chi tiết' : undefined}
     >
       {displayStr}

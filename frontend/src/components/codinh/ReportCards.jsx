@@ -8,6 +8,7 @@ const DEFAULT_REPORTS = [
   { key: 'qlctkt_trien_khai', title: 'Tổng Hợp TK' },
   { key: 'tong_hop_su_co', title: 'Tổng Hợp Sự Cố' },
   { key: 'ton_tk_theo_ngay', title: 'Tồn TK theo ngày' },
+  { key: 'nghiem_thu_theo_ngay', title: 'Nghiệm thu theo ngày' },
 ];
 
 export default function ReportCards({
@@ -35,6 +36,7 @@ export default function ReportCards({
           const isQlctkt = rep.key === 'qlctkt_trien_khai';
           const isTongHopSuCo = rep.key === 'tong_hop_su_co';
           const isTonTkTheoNgay = rep.key === 'ton_tk_theo_ngay';
+          const isNghiemThuTheoNgay = rep.key === 'nghiem_thu_theo_ngay';
 
           return (
             <div
@@ -67,7 +69,7 @@ export default function ReportCards({
                     {isSelected ? 'Đang Xem' : 'Chọn Báo Cáo'}
                   </span>
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    {isQlctkt || isTongHopSuCo || isTonTkTheoNgay ? 'Theo Ngày' : 'Theo Đầu Việc'}
+                    {isQlctkt || isTongHopSuCo || isTonTkTheoNgay || isNghiemThuTheoNgay ? 'Theo Ngày' : 'Theo Đầu Việc'}
                   </span>
                 </div>
 
@@ -128,6 +130,74 @@ export default function ReportCards({
                     </strong>
                   </div>
                 </div>
+              ) : isNghiemThuTheoNgay ? (
+                /* MINI KPI CHO NGHIỆM THU THEO NGÀY (SỐ LIỆU NGÀY HIỆN TẠI: NT, ĐD, VTCI, LĐ, TĐ) */
+                (() => {
+                  const selDateParts = rep.selected_date ? String(rep.selected_date).split('-') : [];
+                  const dayTag = selDateParts.length === 3 ? `${selDateParts[2]}/${selDateParts[1]}` : 'NGÀY';
+                  return (
+                    <div
+                      className="card-kpi-summary-row"
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(5, 1fr)',
+                        gap: '4px',
+                        padding: '8px 4px',
+                        borderRadius: 'var(--radius-md)',
+                        background: isSelected ? 'rgba(139, 92, 246, 0.12)' : 'var(--bg-tertiary)',
+                        border: '1px solid',
+                        borderColor: isSelected ? 'rgba(139, 92, 246, 0.3)' : 'transparent',
+                        textAlign: 'center',
+                        marginTop: '8px',
+                      }}
+                    >
+                      <div title={`Tổng nghiệm thu ngày ${rep.selected_date || 'hiện tại'} (= đd + lđ + tđ)`}>
+                        <span style={{ fontSize: '0.60rem', color: 'var(--success-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                          NT {dayTag}
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_nt) || 0).toLocaleString()}
+                        </strong>
+                      </div>
+
+                      <div title={`Đường dây mới ngày ${rep.selected_date || 'hiện tại'} (trừ thay đổi địa chỉ)`}>
+                        <span style={{ fontSize: '0.60rem', color: 'var(--brand-primary)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                          ĐD
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_dd) || 0).toLocaleString()}
+                        </strong>
+                      </div>
+
+                      <div title={`TK VTCI ngày ${rep.selected_date || 'hiện tại'}`}>
+                        <span style={{ fontSize: '0.60rem', color: '#7c3aed', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                          VTCI
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_vtci) || 0).toLocaleString()}
+                        </strong>
+                      </div>
+
+                      <div title={`Lắp đặt thiết bị ngày ${rep.selected_date || 'hiện tại'} (GPON = đường dây có sẵn)`}>
+                        <span style={{ fontSize: '0.60rem', color: '#0891b2', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                          LĐ
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: '#0891b2', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_ld) || 0).toLocaleString()}
+                        </strong>
+                      </div>
+
+                      <div title={`Thay đổi địa chỉ lắp đặt ngày ${rep.selected_date || 'hiện tại'} (GPON = đường dây mới)`}>
+                        <span style={{ fontSize: '0.60rem', color: 'var(--warning-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                          TĐ
+                        </span>
+                        <strong style={{ fontSize: '0.82rem', color: 'var(--warning-dark)', fontFamily: 'var(--font-mono)' }}>
+                          {(Number(rep.today_td) || 0).toLocaleString()}
+                        </strong>
+                      </div>
+                    </div>
+                  );
+                })()
               ) : isTongHopSuCo ? (
                 /* MINI KPI CHO TỔNG HỢP SỰ CỐ (3 CHỈ SỐ: TỒN SỰ CỐ, QUÁ HẠN, HOT) */
                 <div

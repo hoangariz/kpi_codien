@@ -256,6 +256,7 @@ export default function LevelTable({
       'ton_truoc', 'phat_sinh', 'xu_ly', 'ton_su_co', 'ton_tk', 'ton_su_co_tk',
       'tac_vu_dong_n', 'lt_24h', 'gt_24h', 'lte_3h', 'h3_24', 'h24_48', 'h48_72', 'gt_72h', 'tam_dung', 'tong', 'hot',
       'soc_tong', 'soc_gt_72h', 'htdv_tong', 'htdv_qua_han', 'htdv_gt_72h',
+      'tong_nt', 'tong_dd', 'tong_vtci', 'tong_ld', 'tong_td',
     ];
     coreFields.forEach((k) => {
       if (sum[k] === undefined) {
@@ -314,7 +315,7 @@ export default function LevelTable({
     return sum;
   }, [filteredByPills, selectedClusterFilter, selectedTeamFilter, summary]);
 
-  // CSV Export handler
+  // CSV/Excel Export handler
   const handleExportCsv = () => {
     const levelName =
       level === 'cluster' ? 'Cum' : level === 'team' ? 'Doi' : 'NhanVien';
@@ -325,7 +326,21 @@ export default function LevelTable({
         ? groupedData.flatRows
         : groupedData.groups.flatMap((g) => g.rows);
 
-    exportToCsv(filename, allColumns, exportRows);
+    let exportCols = allColumns;
+    if (level === 'employee') {
+      const teamExportCol = {
+        key: 'ten_doi',
+        label: 'Đội',
+        getValue: (row) =>
+          orgMetadata?.teamMap?.[row.team_id]?.ten_doi ||
+          row.ten_doi ||
+          row.team_name ||
+          (row.is_other ? 'Chưa phân đội' : ''),
+      };
+      exportCols = [teamExportCol, ...allColumns];
+    }
+
+    exportToCsv(filename, exportCols, exportRows);
   };
 
   // Helper to trigger drilldown
@@ -777,6 +792,69 @@ export default function LevelTable({
               <span style={{ fontSize: '0.68rem', color: 'var(--danger-dark)', display: 'block' }}>HỦY</span>
               <strong style={{ fontSize: '1.15rem', color: 'var(--danger-dark)', fontFamily: 'var(--font-mono)' }}>
                 {activeSummary.huy ?? 0}
+              </strong>
+            </div>
+          </>
+        ) : reportKey === 'nghiem_thu_theo_ngay' ? (
+          /* Nghiệm thu theo ngày Mini Strip (Tổng 30 ngày) */
+          <>
+            <div
+              onClick={() => triggerDrilldown('tong_nt')}
+              className="cell-clickable"
+              style={{ background: 'rgba(16, 185, 129, 0.1)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết Tổng Nghiệm Thu 30 ngày (= đd + lđ + tđ)"
+            >
+              <span style={{ fontSize: '0.68rem', color: 'var(--success-dark)', display: 'block' }}>Tổng NT (30 ngày)</span>
+              <strong style={{ fontSize: '1.15rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_nt ?? 0}
+              </strong>
+            </div>
+
+            <div
+              onClick={() => triggerDrilldown('tong_dd')}
+              className="cell-clickable"
+              style={{ background: 'rgba(59, 130, 246, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết Đường Dây mới (loại trừ thay đổi địa chỉ)"
+            >
+              <span style={{ fontSize: '0.68rem', color: 'var(--brand-primary)', display: 'block' }}>Đường dây (đd)</span>
+              <strong style={{ fontSize: '1.15rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_dd ?? 0}
+              </strong>
+            </div>
+
+            <div
+              onClick={() => triggerDrilldown('tong_vtci')}
+              className="cell-clickable"
+              style={{ background: 'rgba(139, 92, 246, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết TK VTCI (đường dây mới tại địa chỉ VTC)"
+            >
+              <span style={{ fontSize: '0.68rem', color: '#7c3aed', display: 'block' }}>TK VTCI</span>
+              <strong style={{ fontSize: '1.15rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_vtci ?? 0}
+              </strong>
+            </div>
+
+            <div
+              onClick={() => triggerDrilldown('tong_ld')}
+              className="cell-clickable"
+              style={{ background: 'rgba(6, 182, 212, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết Lắp đặt (GPON = đường dây có sẵn)"
+            >
+              <span style={{ fontSize: '0.68rem', color: '#0891b2', display: 'block' }}>Lắp đặt (lđ)</span>
+              <strong style={{ fontSize: '1.15rem', color: '#0891b2', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_ld ?? 0}
+              </strong>
+            </div>
+
+            <div
+              onClick={() => triggerDrilldown('tong_td')}
+              className="cell-clickable"
+              style={{ background: 'rgba(245, 158, 11, 0.08)', padding: '6px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer' }}
+              title="Nhấn để xem chi tiết Thay đổi địa chỉ lắp đặt (GPON = đường dây mới)"
+            >
+              <span style={{ fontSize: '0.68rem', color: 'var(--warning-dark)', display: 'block' }}>Thay đổi ĐC (tđ)</span>
+              <strong style={{ fontSize: '1.15rem', color: 'var(--warning-dark)', fontFamily: 'var(--font-mono)' }}>
+                {activeSummary.tong_td ?? 0}
               </strong>
             </div>
           </>
@@ -1468,7 +1546,7 @@ export default function LevelTable({
           background: 'var(--bg-secondary)',
         }}
       >
-        <table className={`excel-table ${reportKey === 'qlctkt_trien_khai' || reportKey === 'tong_hop_su_co' ? 'qlctkt-table' : ''}`} style={{ width: 'max-content', borderCollapse: 'collapse', tableLayout: 'auto' }}>
+        <table className={`excel-table ${reportKey === 'qlctkt_trien_khai' || reportKey === 'tong_hop_su_co' || reportKey === 'nghiem_thu_theo_ngay' ? 'qlctkt-table' : ''}`} style={{ width: 'max-content', borderCollapse: 'collapse', tableLayout: 'auto' }}>
           <thead>
             {groupedColumnsConfig ? (() => {
               const groupsList = Array.isArray(groupedColumnsConfig)
@@ -1632,6 +1710,7 @@ export default function LevelTable({
                     variant={col.variant}
                     showPlus={col.showPlus}
                     align={col.align || 'right'}
+                    cellStyle={col.cellStyle}
                     onClick={
                       col.drilldownMetric && val > 0
                         ? () => triggerDrilldown(col.drilldownMetric)
@@ -1732,6 +1811,7 @@ export default function LevelTable({
                             variant={col.variant}
                             showPlus={col.showPlus}
                             align={col.align || 'right'}
+                            cellStyle={col.cellStyle}
                             onClick={
                               col.drilldownMetric && val > 0
                                 ? () =>
@@ -1788,6 +1868,7 @@ export default function LevelTable({
                                   variant={col.variant}
                                   showPlus={col.showPlus}
                                   align={col.align || 'right'}
+                                  cellStyle={col.cellStyle}
                                   onClick={
                                     col.drilldownMetric && val > 0
                                       ? () => triggerDrilldown(col.drilldownMetric, row)
@@ -1842,6 +1923,7 @@ export default function LevelTable({
                           variant={col.variant}
                           showPlus={col.showPlus}
                           align={col.align || 'right'}
+                          cellStyle={col.cellStyle}
                           onClick={
                             col.drilldownMetric && val > 0
                               ? () => triggerDrilldown(col.drilldownMetric, row)

@@ -14,6 +14,7 @@ from backend.services.codinh.reports.port_kem import PortKemReport
 from backend.services.codinh.reports.qlctkt_trien_khai import QlctktTrienKhaiReport
 from backend.services.codinh.reports.tong_hop_su_co import TongHopSuCoReport
 from backend.services.codinh.reports.ton_tk_theo_ngay import TonTkTheoNgayReport
+from backend.services.codinh.reports.nghiem_thu_theo_ngay import NghiemThuTheoNgayReport
 from backend.services.codinh.reports.bao_hong_thc import BaoHongThcReport
 
 _cards_cache: Dict[str, Any] = {}
@@ -31,6 +32,7 @@ REPORTS: Dict[str, BaseReport] = {
     "qlctkt_trien_khai": QlctktTrienKhaiReport(),
     "tong_hop_su_co": TongHopSuCoReport(),
     "ton_tk_theo_ngay": TonTkTheoNgayReport(),
+    "nghiem_thu_theo_ngay": NghiemThuTheoNgayReport(),
     "bao_hong_thc": BaoHongThcReport(),
 }
 
@@ -74,6 +76,8 @@ def get_report(key_or_id: Optional[Union[str, int]] = None) -> BaseReport:
         if "thc" in lower_key and k == "thc":
             return rep
         if "su_co" in lower_key and k == "tong_hop_su_co":
+            return rep
+        if ("nghiem_thu" in lower_key and "ngay" in lower_key) and k == "nghiem_thu_theo_ngay":
             return rep
         if ("ton_tk" in lower_key or "theo_ngay" in lower_key) and k == "ton_tk_theo_ngay":
             return rep
@@ -125,6 +129,16 @@ def _compute_single_card(rep_key: str, target_month: Optional[str]) -> Dict[str,
             "port_kem_count": summ.get("port_kem_count", 0),
             "tong_ton": summ.get("tong_ton", 0),
             "gt_30d": summ.get("gt_30d", 0),
+            "tong_nt": summ.get("tong_nt", 0),
+            "tong_dd": summ.get("tong_dd", 0),
+            "tong_vtci": summ.get("tong_vtci", 0),
+            "tong_ld": summ.get("tong_ld", 0),
+            "tong_td": summ.get("tong_td", 0),
+            "today_nt": summ.get("today_nt", 0),
+            "today_dd": summ.get("today_dd", 0),
+            "today_vtci": summ.get("today_vtci", 0),
+            "today_ld": summ.get("today_ld", 0),
+            "today_td": summ.get("today_td", 0),
             "ton_su_co": summ.get("ton_su_co", 0),
             "hot": summ.get("hot", 0),
             "qua_han": summ.get("qua_han", 0),
@@ -170,7 +184,7 @@ def get_reports_summary_cards(db: Session, target_month: Optional[str] = None) -
     now_dt = datetime.now()
     minute_bucket = (now_dt.minute // 5) * 5
     t_bucket = f"{now_dt.strftime('%Y%m%d%H')}{minute_bucket:02d}"
-    cache_key = f"cards_{m_key}_wv{wo_ver}_cv{cab_ver}_ov{org_ver}_qv{qlctkt_ver}_{t_bucket}"
+    cache_key = f"cards_v2_{m_key}_wv{wo_ver}_cv{cab_ver}_ov{org_ver}_qv{qlctkt_ver}_{t_bucket}"
 
     with _cards_cache_lock:
         if cache_key in _cards_cache:

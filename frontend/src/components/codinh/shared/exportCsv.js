@@ -16,7 +16,7 @@ export async function exportToCsv(filename, columns, rows) {
     .replace(/\.csv$/i, '')
     .replace(/\.xlsx$/i, '');
 
-  const headers = columns.map((col) => col.label || col.key);
+  const headers = columns.map((col) => col.exportLabel || col.label || col.key);
 
   const dataRows = rows.map((row) => {
     return columns.map((col) => {

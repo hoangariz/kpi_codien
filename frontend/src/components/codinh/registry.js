@@ -3,6 +3,7 @@ import PortKemReport, { getPortKemCardKpis, PORT_KEM_COLUMNS } from './reports/P
 import QlctktTrienKhaiReport, { getQlctktCardKpis, buildQlctktColumns } from './reports/QlctktTrienKhaiReport';
 import TongHopSuCoReport, { getTongHopSuCoCardKpis, buildTongHopSuCoColumns } from './reports/TongHopSuCoReport';
 import TonTkTheoNgayReport, { getTonTkTheoNgayCardKpis, buildTonTkTheoNgayColumns } from './reports/TonTkTheoNgayReport';
+import NghiemThuTheoNgayReport, { getNghiemThuTheoNgayCardKpis, buildNghiemThuTheoNgayColumns } from './reports/NghiemThuTheoNgayReport';
 import BaoHongThcReport, { getBaoHongThcCardKpis, BAO_HONG_THC_COLUMNS } from './reports/BaoHongThcReport';
 
 /**
@@ -57,6 +58,14 @@ export const REPORT_REGISTRY = {
     columns: buildTonTkTheoNgayColumns(),
     timeType: 'date',
   },
+  nghiem_thu_theo_ngay: {
+    key: 'nghiem_thu_theo_ngay',
+    title: 'Nghiệm thu theo ngày',
+    component: NghiemThuTheoNgayReport,
+    getCardKpis: getNghiemThuTheoNgayCardKpis,
+    columns: buildNghiemThuTheoNgayColumns(),
+    timeType: 'date',
+  },
 };
 
 /**
@@ -77,6 +86,9 @@ export function getReportConfig(keyOrId) {
   }
   if (str === '14' || str.includes('port')) {
     return REPORT_REGISTRY.port_kem;
+  }
+  if (str.includes('nghiem_thu_theo_ngay') || (str.includes('nghiem_thu') && str.includes('ngay'))) {
+    return REPORT_REGISTRY.nghiem_thu_theo_ngay;
   }
   if (str.includes('ton_tk') || str.includes('theo_ngay')) {
     return REPORT_REGISTRY.ton_tk_theo_ngay;

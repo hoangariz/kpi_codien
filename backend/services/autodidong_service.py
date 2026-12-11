@@ -7,7 +7,10 @@ Hỗ trợ: Tổng quan ALL-WO-HTH, Cơ Điện, Nhà Trạm + Gemini AI + Templ
 import json
 import re
 from typing import Optional, List, Dict, Any
-import requests
+try:
+    import requests
+except ImportError:
+    requests = None
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -737,6 +740,14 @@ Yêu cầu bổ sung từ người gửi: {custom_instruction.strip() if custom_
 Dữ liệu JSON đầu vào (đã sắp xếp sẵn theo {dataset.get('sort_by')} {dataset.get('sort_order')}):
 {json.dumps(data_context, ensure_ascii=False)}
 """
+
+    if requests is None:
+        return {
+            "text": fallback_text,
+            "used_gemini": False,
+            "model": model,
+            "notice": "Máy chủ chưa cài thư viện 'requests' (chạy pip install -r requirements.txt), đã dùng mẫu chuẩn thay thế.",
+        }
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:

@@ -11,11 +11,17 @@ import time
 import threading
 from collections import deque
 from typing import Optional, List, Dict, Any, Tuple
-import requests
-import urllib3
+try:
+    import requests
+except ImportError:
+    requests = None
 
-# Tắt cảnh báo SSL khi chạy với SSL_VERIFY=false trong mạng nội bộ
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+try:
+    import urllib3
+    # Tắt cảnh báo SSL khi chạy với SSL_VERIFY=false trong mạng nội bộ
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+except Exception:
+    pass
 
 DEFAULT_NETCHAT_BASE_URL = "https://bot-netchat.viettel.vn"
 DEFAULT_USER_AGENT = (
@@ -65,7 +71,12 @@ def _normalize_base_url(base_url: Optional[str]) -> str:
     return url or DEFAULT_NETCHAT_BASE_URL
 
 
-def _build_session(ignore_proxy: bool = True) -> requests.Session:
+def _build_session(ignore_proxy: bool = True) -> Any:
+    if requests is None:
+        raise NetChatError(
+            "Máy chủ chưa cài thư viện 'requests'. Vui lòng chạy: pip install -r requirements.txt",
+            status_code=500,
+        )
     session = requests.Session()
     session.trust_env = not ignore_proxy
     if ignore_proxy:

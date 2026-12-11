@@ -611,7 +611,7 @@ def _serialize_schedule(s: AutoReportSchedule) -> Dict[str, Any]:
         "dm_username": s.dm_username,
         "root_id": s.root_id or "",
         "last_run_date": s.last_run_date,
-        "last_run_at": (s.last_run_at + timedelta_hours_7(s.last_run_at)) if s.last_run_at else None,
+        "last_run_at": timedelta_hours_7(s.last_run_at) if s.last_run_at else None,
         "last_status": s.last_status,
         "last_error": s.last_error,
         "next_run_display": compute_next_run_display(s),
