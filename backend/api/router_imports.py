@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Form, Request
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Form, Request, Query
 from starlette.requests import ClientDisconnect
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
@@ -76,7 +76,13 @@ def get_executor() -> ProcessPoolExecutor:
         return _executor
 
 
-def submit_import_job(import_id: int, file_path: str, filter_spm: bool = True):
+def submit_import_job(
+    import_id: int,
+    file_path: str,
+    filter_spm: bool = True,
+    on_finished=None,
+    on_failed=None,
+):
     """Submit import job to ProcessPoolExecutor with recovery, active tracking, and status update callback."""
     global _executor
     for attempt in range(2):
@@ -96,6 +102,22 @@ def submit_import_job(import_id: int, file_path: str, filter_spm: bool = True):
                     _active_jobs.pop(import_id, None)
                 try:
                     fut.result()
+                    # Trigger chained sync callback if main finished COMPLETED
+                    if on_finished:
+                        try:
+                            db_chk = SessionLocal()
+                            try:
+                                main_log = db_chk.query(ImportLog).filter(ImportLog.id == import_id).first()
+                                ok = (main_log is not None and main_log.status == "COMPLETED")
+                                err_msg = main_log.error_message if main_log else "Lỗi nạp dữ liệu chính"
+                            finally:
+                                db_chk.close()
+                            if ok:
+                                on_finished()
+                            elif on_failed:
+                                on_failed(err_msg or "Tiến trình chính không hoàn tất.")
+                        except Exception as cb_err:
+                            logger.error(f"Lỗi khi chạy sync callback sau import #{import_id}: {cb_err}")
                 except Exception as exc:
                     # Update ImportLog status to FAILED if process crashed or threw exception
                     try:
@@ -110,6 +132,11 @@ def submit_import_job(import_id: int, file_path: str, filter_spm: bool = True):
                             db.close()
                     except Exception:
                         pass
+                    if on_failed:
+                        try:
+                            on_failed(f"Tiến trình chính bị lỗi: {str(exc)}")
+                        except Exception:
+                            pass
 
             future.add_done_callback(on_done)
             return future
@@ -279,16 +306,63 @@ def _read_progress_override(log: ImportLog, file_path: Path):
             pass
 
 
+def _schedule_codinh_sync(db: Session, source_log: ImportLog, source_file_path: Path):
+    """Tạo bản ghi ImportLog bên domain='codinh' dùng chung file đã upload và trả về (synced_id, on_finished, on_failed)."""
+    from backend.services.import_retention import clone_file_for_sync
+    codinh_stored, codinh_path = clone_file_for_sync(source_file_path, prefix="codinh")
+    codinh_log = ImportLog(
+        file_name=source_log.file_name,
+        stored_filename=codinh_stored,
+        file_size_bytes=source_log.file_size_bytes,
+        is_active=0,
+        imported_at=datetime.utcnow(),
+        status="PENDING",
+        progress_percent=0,
+        filter_spm=0,
+        domain="codinh",
+    )
+    db.add(codinh_log)
+    db.commit()
+    db.refresh(codinh_log)
+    codinh_id = codinh_log.id
+    codinh_path_str = str(codinh_path)
+
+    def _on_finished():
+        from backend.api.router_codinh import submit_codinh_import_job
+        db_s = SessionLocal()
+        try:
+            clog = db_s.query(ImportLog).filter(ImportLog.id == codinh_id).first()
+            if clog and clog.status == "PENDING":
+                submit_codinh_import_job(codinh_id, codinh_path_str)
+        finally:
+            db_s.close()
+
+    def _on_failed(reason: str):
+        db_f = SessionLocal()
+        try:
+            clog = db_f.query(ImportLog).filter(ImportLog.id == codinh_id).first()
+            if clog and clog.status in ("PENDING", "PROCESSING"):
+                clog.status = "FAILED"
+                clog.error_message = f"Không thể đồng bộ sang CĐBR: {reason}"
+                db_f.commit()
+        finally:
+            db_f.close()
+
+    return codinh_id, _on_finished, _on_failed
+
+
 @router.post("", response_model=ImportLogResponse)
 async def upload_excel_file(
     file: UploadFile = File(...),
     filter_spm: Optional[int] = Form(0),
+    sync_both: Optional[int] = Form(1),
     db: Session = Depends(get_db)
 ):
     """
     Upload Excel file (.xlsx, .xls) or CSV via single request.
     Asynchronously parsed in background ProcessPoolExecutor.
     filter_spm: 0 = keep all rows, 1 = filter out SPM/SPM_VTNET rows
+    sync_both: 1 = đồng bộ nạp sang cả CĐBR (/admincodinh)
     """
     clean_name, safe_name, ext = _sanitize_and_validate_filename(file.filename or "upload.xlsx")
     file_path = UPLOAD_DIR / safe_name
@@ -318,7 +392,13 @@ async def upload_excel_file(
     db.commit()
     db.refresh(import_log)
 
-    submit_import_job(import_log.id, str(file_path), bool(filter_spm))
+    on_fin, on_fail, synced_id = None, None, None
+    if sync_both:
+        synced_id, on_fin, on_fail = _schedule_codinh_sync(db, import_log, file_path)
+
+    submit_import_job(import_log.id, str(file_path), bool(filter_spm), on_finished=on_fin, on_failed=on_fail)
+    if synced_id:
+        import_log.synced_import_id = synced_id
     return import_log
 
 
@@ -679,6 +759,7 @@ def get_chunked_upload_status(
 @router.post("/chunked/{import_id}/finalize", response_model=ImportLogResponse)
 def finalize_chunked_upload(
     import_id: int,
+    sync_both: bool = Query(True, description="Đồng bộ nạp sang cả CĐBR (/admincodinh)"),
     db: Session = Depends(get_db)
 ):
     """
@@ -747,7 +828,13 @@ def finalize_chunked_upload(
     except Exception:
         pass
 
-    submit_import_job(import_log.id, str(file_path), bool(import_log.filter_spm))
+    on_fin, on_fail, synced_id = None, None, None
+    if sync_both:
+        synced_id, on_fin, on_fail = _schedule_codinh_sync(db, import_log, file_path)
+
+    submit_import_job(import_log.id, str(file_path), bool(import_log.filter_spm), on_finished=on_fin, on_failed=on_fail)
+    if synced_id:
+        import_log.synced_import_id = synced_id
     return import_log
 
 

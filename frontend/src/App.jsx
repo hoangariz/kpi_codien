@@ -11,6 +11,7 @@ import AdminCodinhPage from './pages/AdminCodinhPage';
 import ThuHoiThietBiPage from './pages/ThuHoiThietBiPage';
 import TongHopThietBiPage from './pages/TongHopThietBiPage';
 import DieuhanhCodinhPage from './pages/DieuhanhCodinhPage';
+import TonKhoPage from './pages/TonKhoPage';
 import KhacPage from './pages/KhacPage';
 import AutodidongPage from './pages/AutodidongPage';
 import quickLinksApi from './api/quickLinksApi';
@@ -60,7 +61,7 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-const SYSTEM_TABS = ['thuhoithietbi', 'tonghopthietbi', 'dieuhanhcodinh', 'admincodinh', 'codinh', 'admin', 'search', 'khac', 'kpi', 'autodidong'];
+const SYSTEM_TABS = ['tonkho', 'thuhoithietbi', 'tonghopthietbi', 'dieuhanhcodinh', 'admincodinh', 'codinh', 'admin', 'search', 'khac', 'kpi', 'autodidong'];
 
 const getPotentialSlug = (pathname) => {
   try {
@@ -92,6 +93,7 @@ export default function App() {
     try {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
+      if (path.includes('/tonkho') || hash.includes('tonkho')) return 'tonkho';
       if (path.includes('/thuhoithietbi') || hash.includes('thuhoithietbi')) return 'thuhoithietbi';
       if (path.includes('/tonghopthietbi') || hash.includes('tonghopthietbi')) return 'tonghopthietbi';
       if (path.includes('/dieuhanhcodinh') || hash.includes('dieuhanhcodinh')) return 'dieuhanhcodinh';
@@ -119,7 +121,11 @@ export default function App() {
       window.dispatchEvent(new CustomEvent('reset-codinh-view'));
     }
     setActiveTab(tab);
-    if (tab === 'thuhoithietbi') {
+    if (tab === 'tonkho') {
+      if (!window.location.pathname.includes('/tonkho')) {
+        window.history.pushState({}, '', '/tonkho');
+      }
+    } else if (tab === 'thuhoithietbi') {
       if (!window.location.pathname.includes('/thuhoithietbi')) {
         window.history.pushState({}, '', '/thuhoithietbi');
       }
@@ -210,7 +216,9 @@ export default function App() {
 
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
-      if (path.includes('/thuhoithietbi') || hash.includes('thuhoithietbi')) {
+      if (path.includes('/tonkho') || hash.includes('tonkho')) {
+        setActiveTab('tonkho');
+      } else if (path.includes('/thuhoithietbi') || hash.includes('thuhoithietbi')) {
         setActiveTab('thuhoithietbi');
       } else if (path.includes('/tonghopthietbi') || hash.includes('tonghopthietbi')) {
         setActiveTab('tonghopthietbi');
@@ -309,7 +317,9 @@ export default function App() {
 
           <main className="main-content">
             <div className="content-body">
-              {activeTab === 'thuhoithietbi' ? (
+              {activeTab === 'tonkho' ? (
+                <TonKhoPage onNavigateToCodinh={() => handleTabChange('codinh')} />
+              ) : activeTab === 'thuhoithietbi' ? (
                 <ThuHoiThietBiPage onNavigateToCodinh={() => handleTabChange('codinh')} />
               ) : activeTab === 'tonghopthietbi' ? (
                 <TongHopThietBiPage onNavigateToCodinh={() => handleTabChange('codinh')} />

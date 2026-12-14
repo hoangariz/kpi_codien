@@ -442,6 +442,11 @@ def import_codinh_wos_from_excel(
             pass
 
     _cleanup_progress_file(file_path_str)
+    try:
+        from backend.services.import_retention import prune_import_logs
+        prune_import_logs(db, "codinh", max_files=5, commit=True)
+    except Exception:
+        pass
     bump_wo_version()
 
     return {

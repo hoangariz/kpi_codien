@@ -442,7 +442,7 @@ export default function QlctktManager() {
               Lịch Sử Các Lần Nạp File QLCTKT
             </h4>
             <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Danh sách các bản chụp file đã nạp. Bạn có thể kích hoạt lại file cũ hoặc xóa bản ghi không dùng.
+              Danh sách các bản chụp file đã nạp (tự động giữ tối đa <strong>5 file</strong> mới nhất; khi nạp file mới, file cũ nhất ở cuối sẽ tự xóa).
             </p>
           </div>
           <button

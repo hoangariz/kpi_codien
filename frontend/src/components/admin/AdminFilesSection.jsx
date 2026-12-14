@@ -16,6 +16,7 @@ import {
   XCircle 
 } from 'lucide-react';
 import { importsApi } from '../../api/importsApi';
+import { codinhApi } from '../../api/codinhApi';
 import { statsApi } from '../../api/statsApi';
 import { formatDate, formatBytes } from '../../utils/dateFormat';
 
@@ -28,8 +29,11 @@ export default function AdminFilesSection() {
   const [uploading, setUploading] = useState(false);
   const [currentImportId, setCurrentImportId] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
+  const [syncedImportId, setSyncedImportId] = useState(null);
+  const [syncedStatus, setSyncedStatus] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [filterSpm, setFilterSpm] = useState(false);
+  const [syncBoth, setSyncBoth] = useState(true);
 
   // Fetch import logs (50 latest) - pause polling completely while uploading
   const { data: importLogs, isLoading: loadingLogs, refetch: refetchLogs } = useQuery({
@@ -38,30 +42,49 @@ export default function AdminFilesSection() {
     refetchInterval: uploading ? false : 12000,
   });
 
-  // Poll for progress when currentImportId exists (poll every 2s until COMPLETED or FAILED)
+  // Poll for progress when currentImportId or syncedImportId is still active
   useEffect(() => {
-    let timer = null;
-    if (currentImportId && importStatus && ['PENDING', 'PROCESSING'].includes(importStatus.status)) {
-      timer = setInterval(async () => {
-        try {
-          const status = await importsApi.getImportStatus(currentImportId);
-          setImportStatus(status);
-          if (['COMPLETED', 'FAILED'].includes(status.status)) {
-            clearInterval(timer);
-            setUploading(false);
+    const mainActive = currentImportId && importStatus && ['PENDING', 'PROCESSING'].includes(importStatus.status);
+    const syncActive = syncedImportId && (!syncedStatus || ['PENDING', 'PROCESSING'].includes(syncedStatus.status));
+    if (!mainActive && !syncActive) return undefined;
+
+    const timer = setInterval(async () => {
+      try {
+        let nextMain = importStatus;
+        if (mainActive) {
+          nextMain = await importsApi.getImportStatus(currentImportId);
+          setImportStatus(nextMain);
+          if (['COMPLETED', 'FAILED'].includes(nextMain.status)) {
             statsApi.clearMaintenanceCache();
             refetchLogs();
             queryClient.invalidateQueries();
           }
-        } catch (err) {
-          console.error('Error polling import status:', err);
         }
-      }, 2000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [currentImportId, importStatus, queryClient, refetchLogs]);
+
+        let nextSync = syncedStatus;
+        if (syncActive) {
+          nextSync = await codinhApi.getImportStatus(syncedImportId);
+          setSyncedStatus(nextSync);
+          if (['COMPLETED', 'FAILED'].includes(nextSync.status)) {
+            queryClient.invalidateQueries({ queryKey: ['codinh-stats'] });
+            queryClient.invalidateQueries({ queryKey: ['codinh-reports'] });
+            queryClient.invalidateQueries({ queryKey: ['codinh-import-logs'] });
+          }
+        }
+
+        const mainDone = !currentImportId || ['COMPLETED', 'FAILED'].includes(nextMain?.status);
+        const syncDone = !syncedImportId || ['COMPLETED', 'FAILED'].includes(nextSync?.status);
+        if (mainDone && syncDone) {
+          clearInterval(timer);
+          setUploading(false);
+        }
+      } catch (err) {
+        console.error('Error polling import status:', err);
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [currentImportId, importStatus, syncedImportId, syncedStatus, queryClient, refetchLogs]);
 
   const validateAndSetFile = (f) => {
     const name = f.name.toLowerCase();
@@ -92,11 +115,17 @@ export default function AdminFilesSection() {
     setUploading(true);
     setErrorMessage('');
     setImportStatus(null);
+    setSyncedImportId(null);
+    setSyncedStatus(null);
 
     try {
-      const res = await importsApi.uploadFile(file, filterSpm);
+      const res = await importsApi.uploadFile(file, filterSpm, null, null, null, syncBoth);
       setCurrentImportId(res.id);
       setImportStatus(res);
+      if (res.synced_import_id) {
+        setSyncedImportId(res.synced_import_id);
+        setSyncedStatus({ status: 'PENDING', progress_percent: 0, file_name: res.file_name });
+      }
       refetchLogs();
     } catch (err) {
       setUploading(false);
@@ -270,6 +299,40 @@ export default function AdminFilesSection() {
                 Lọc bỏ SPM / SPM_VTNET {filterSpm ? '(Đang lọc)' : '(Không lọc)'}
               </span>
             </div>
+
+            {/* Sync to /admincodinh toggle (default ON) */}
+            <div 
+              style={{ 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '8px', 
+                padding: '6px 14px', 
+                background: syncBoth ? 'rgba(139, 92, 246, 0.12)' : 'var(--bg-tertiary)', 
+                borderRadius: 'var(--radius-md)', 
+                border: `1px solid ${syncBoth ? '#8b5cf6' : 'var(--border-color)'}`,
+                marginBottom: '12px',
+                marginLeft: '8px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                userSelect: 'none'
+              }}
+              onClick={() => setSyncBoth(!syncBoth)}
+            >
+              <input 
+                type="checkbox" 
+                checked={syncBoth}
+                onChange={() => {}}
+                style={{ width: '14px', height: '14px', cursor: 'pointer', accentColor: '#8b5cf6' }}
+              />
+              <Database size={13} style={{ color: syncBoth ? '#8b5cf6' : 'var(--text-muted)' }} />
+              <span style={{ 
+                fontSize: '0.78rem', 
+                fontWeight: 700,
+                color: syncBoth ? '#7c3aed' : 'var(--text-secondary)'
+              }}>
+                Đồng bộ sang cả CĐBR (/admincodinh) {syncBoth ? '✓' : ''}
+              </span>
+            </div>
             <br />
             <button
               className="btn btn-primary"
@@ -287,14 +350,27 @@ export default function AdminFilesSection() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <span style={{ fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Clock size={16} className="spin" style={{ color: 'var(--brand-primary)' }} />
-                Đang làm sạch dữ liệu cũ và nạp file mới vào database...
+                {importStatus?.status === 'COMPLETED' && syncedImportId
+                  ? `Đã xong Tổng Quan — đang đồng bộ sang CĐBR (${syncedStatus?.progress_percent || 0}%)...`
+                  : 'Đang làm sạch dữ liệu cũ và nạp file mới vào Tổng Quan (/admin)...'}
               </span>
               <span style={{ fontWeight: 800, color: 'var(--brand-primary)' }}>
-                {importStatus?.progress_percent || 15}%
+                {importStatus?.status === 'COMPLETED' && syncedImportId
+                  ? (syncedStatus?.progress_percent || 0)
+                  : (importStatus?.progress_percent || 15)}%
               </span>
             </div>
             <div className="progress-bar-outer">
-              <div className="progress-bar-inner" style={{ width: `${importStatus?.progress_percent || 15}%` }} />
+              <div
+                className="progress-bar-inner"
+                style={{
+                  width: `${
+                    importStatus?.status === 'COMPLETED' && syncedImportId
+                      ? (syncedStatus?.progress_percent || 0)
+                      : (importStatus?.progress_percent || 15)
+                  }%`,
+                }}
+              />
             </div>
             {currentImportId && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
@@ -342,6 +418,18 @@ export default function AdminFilesSection() {
                 <strong>{importStatus.inserted_count?.toLocaleString()}</strong>
               </div>
             </div>
+
+            {syncedImportId && (
+              <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontWeight: 600, color: syncedStatus?.status === 'FAILED' ? 'var(--danger-dark)' : '#7c3aed' }}>
+                  {syncedStatus?.status === 'COMPLETED'
+                    ? `✓ Đã đồng bộ xong sang CĐBR (/admincodinh): ${(syncedStatus.inserted_count || 0).toLocaleString()} dòng`
+                    : syncedStatus?.status === 'FAILED'
+                      ? `✕ Lỗi đồng bộ sang CĐBR: ${syncedStatus.error_message || 'Không xác định'}`
+                      : `⏳ Đang đồng bộ sang CĐBR (/admincodinh): ${syncedStatus?.progress_percent || 0}%...`}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -390,7 +478,7 @@ export default function AdminFilesSection() {
             <div>
               <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Danh Sách Các File Đã Tải Lên (Quản Lý Lưu Trữ)</h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Bạn có thể <strong>Sử dụng lại file cũ</strong> để nạp lại dữ liệu hoặc <strong>Xoá file</strong> để giảm dung lượng hệ thống
+                Tự động lưu tối đa <strong>5 file</strong> mới nhất (khi nạp file mới, file cũ nhất ở cuối sẽ tự xóa). Bạn có thể <strong>Sử dụng lại file cũ</strong> hoặc <strong>Xoá file</strong> thủ công.
               </p>
             </div>
           </div>

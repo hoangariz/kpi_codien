@@ -656,6 +656,13 @@ def process_excel_import(import_id: int, file_path: str, filter_spm: bool = True
                 pass
 
 
+        # Keep at most 5 files in main upload history (delete oldest inactive records & physical files)
+        try:
+            from backend.services.import_retention import prune_import_logs
+            prune_import_logs(db, "main", max_files=5, commit=True)
+        except Exception as _prune_err:
+            print(f"[ETL] prune notice: {_prune_err}", flush=True)
+
         t_total = time.perf_counter() - t_start
         print(f"[ETL] total: {t_total:.2f}s", flush=True)
 

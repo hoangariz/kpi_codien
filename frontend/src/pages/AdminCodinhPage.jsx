@@ -15,18 +15,21 @@ import {
   ArrowRight,
   Users,
   HardDrive,
-  Trash2
+  Trash2,
+  Package
 } from 'lucide-react';
 
 import { codinhApi } from '../api/codinhApi';
+import { importsApi } from '../api/importsApi';
 import { deviceRecallApi } from '../api/deviceRecallApi';
 import OrgManager from '../components/codinh/admin/OrgManager';
 import QlctktManager from '../components/codinh/admin/QlctktManager';
+import TonKhoManager from '../components/codinh/admin/TonKhoManager';
 
 export default function AdminCodinhPage({ onNavigateToCodinh }) {
   const queryClient = useQueryClient();
 
-  // Active navigation tab inside admin: 'upload_base_wo' | 'upload_cabinets' | 'upload_qlctkt' | 'org' | 'upload_device_recall'
+  // Active navigation tab inside admin: 'upload_base_wo' | 'upload_cabinets' | 'upload_qlctkt' | 'org' | 'upload_device_recall' | 'upload_ton_kho'
   const [activeTab, setActiveTab] = useState('upload_base_wo');
 
   // Base WO file upload & live status state
@@ -38,6 +41,9 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
   const [statusNotice, setStatusNotice] = useState('');
   const [currentImportId, setCurrentImportId] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
+  const [syncBoth, setSyncBoth] = useState(true);
+  const [syncedImportId, setSyncedImportId] = useState(null);
+  const [syncedStatus, setSyncedStatus] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const fileInputRef = useRef(null);
   const uploadAbortControllerRef = useRef(null);
@@ -107,17 +113,19 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
     refetchInterval: uploading ? false : 12000,
   });
 
-  // Poll for progress when currentImportId exists and status is PROCESSING or PENDING
+  // Poll for progress when currentImportId or syncedImportId exists
   useEffect(() => {
-    let timer = null;
-    if (currentImportId && (!importStatus || ['PENDING', 'PROCESSING'].includes(importStatus.status))) {
-      timer = setInterval(async () => {
-        try {
-          const status = await codinhApi.getImportStatus(currentImportId);
-          setImportStatus(status);
-          if (['COMPLETED', 'FAILED'].includes(status.status)) {
-            clearInterval(timer);
-            setUploading(false);
+    const codinhActive = currentImportId && (!importStatus || ['PENDING', 'PROCESSING'].includes(importStatus.status));
+    const syncActive = syncedImportId && (!syncedStatus || ['PENDING', 'PROCESSING'].includes(syncedStatus.status));
+    if (!codinhActive && !syncActive) return undefined;
+
+    const timer = setInterval(async () => {
+      try {
+        let nextCodinh = importStatus;
+        if (codinhActive) {
+          nextCodinh = await codinhApi.getImportStatus(currentImportId);
+          setImportStatus(nextCodinh);
+          if (['COMPLETED', 'FAILED'].includes(nextCodinh.status)) {
             setIsUploadingChunks(false);
             setStatusNotice('');
             queryClient.invalidateQueries({ queryKey: ['codinh-stats'] });
@@ -126,15 +134,31 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
             queryClient.invalidateQueries({ queryKey: ['codinh-org-tree'] });
             queryClient.invalidateQueries({ queryKey: ['codinh-org-unmatched'] });
           }
-        } catch (err) {
-          console.error('Error polling codinh import status:', err);
         }
-      }, 2000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [currentImportId, importStatus]);
+
+        let nextSync = syncedStatus;
+        if (syncActive) {
+          nextSync = await importsApi.getImportStatus(syncedImportId);
+          setSyncedStatus(nextSync);
+          if (['COMPLETED', 'FAILED'].includes(nextSync.status)) {
+            queryClient.invalidateQueries({ queryKey: ['admin-import-logs'] });
+            queryClient.invalidateQueries();
+          }
+        }
+
+        const codinhDone = !currentImportId || ['COMPLETED', 'FAILED'].includes(nextCodinh?.status);
+        const syncDone = !syncedImportId || ['COMPLETED', 'FAILED'].includes(nextSync?.status);
+        if (codinhDone && syncDone) {
+          clearInterval(timer);
+          setUploading(false);
+        }
+      } catch (err) {
+        console.error('Error polling codinh import status:', err);
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [currentImportId, importStatus, syncedImportId, syncedStatus, queryClient]);
 
   const formatDate = (d) => {
     if (!d) return '--';
@@ -195,6 +219,8 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
     setIsUploadingChunks(true);
     setErrorMessage('');
     setImportStatus(null);
+    setSyncedImportId(null);
+    setSyncedStatus(null);
     setUploadProgress(0);
     setStatusNotice('Bắt đầu kết nối tải lên file CĐBR...');
 
@@ -210,11 +236,16 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
         (notice) => {
           setStatusNotice(notice);
         },
-        abortController.signal
+        abortController.signal,
+        syncBoth
       );
       setIsUploadingChunks(false);
       setCurrentImportId(res.id);
       setImportStatus(res);
+      if (res.synced_import_id) {
+        setSyncedImportId(res.synced_import_id);
+        setSyncedStatus({ status: 'PENDING', progress_percent: 0, file_name: res.file_name });
+      }
       setStatusNotice('');
       refetchLogs();
     } catch (err) {
@@ -383,6 +414,22 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
         >
           <RotateCcw size={16} /> 5. Thu Hồi Thiết Bị (.txt)
         </button>
+
+        <button
+          className={`btn ${activeTab === 'upload_ton_kho' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('upload_ton_kho')}
+          style={{
+            padding: '8px 18px',
+            fontSize: '0.86rem',
+            gap: '8px',
+            borderRadius: '8px 8px 0 0',
+            background: activeTab === 'upload_ton_kho' ? '#0f766e' : 'transparent',
+            borderColor: activeTab === 'upload_ton_kho' ? '#0f766e' : 'var(--border-color)',
+            color: activeTab === 'upload_ton_kho' ? '#fff' : 'var(--text-primary)',
+          }}
+        >
+          <Package size={16} /> 6. Tồn Kho ĐV & NV
+        </button>
       </div>
 
       {/* ================= TAB 1: NẠP FILE GỐC WO CĐBR RIÊNG BIỆT ================= */}
@@ -461,29 +508,59 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
               )}
             </div>
 
-            {/* Upload Button */}
+            {/* Upload Button & Sync Toggle */}
             {baseWoFile && !uploading && (!importStatus || importStatus.status !== 'PROCESSING') && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', marginBottom: '16px' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => {
-                    setBaseWoFile(null);
-                    setImportStatus(null);
-                    setErrorMessage('');
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+                <label
+                  onClick={() => setSyncBoth(!syncBoth)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '7px 13px',
+                    borderRadius: 'var(--radius-md)',
+                    border: `1px solid ${syncBoth ? '#0284c7' : 'var(--border-color)'}`,
+                    background: syncBoth ? 'rgba(2, 132, 199, 0.1)' : 'var(--bg-tertiary)',
+                    cursor: 'pointer',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    color: syncBoth ? '#0284c7' : 'var(--text-secondary)',
+                    userSelect: 'none',
                   }}
-                  style={{ fontSize: '0.82rem', padding: '8px 16px' }}
                 >
-                  Hủy chọn
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleBaseWoUploadSubmit}
-                  style={{ fontSize: '0.86rem', padding: '8px 24px', background: '#8b5cf6', borderColor: '#8b5cf6', gap: '8px' }}
-                >
-                  <Database size={16} /> Bắt Đầu Xử Lý & Đồng Bộ Dữ Liệu CĐBR
-                </button>
+                  <input
+                    type="checkbox"
+                    checked={syncBoth}
+                    onChange={() => {}}
+                    style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: '#0284c7' }}
+                  />
+                  Đồng bộ sang cả Tổng Quan (/admin) — chỉ cần up 1 lần
+                </label>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setBaseWoFile(null);
+                      setImportStatus(null);
+                      setSyncedImportId(null);
+                      setSyncedStatus(null);
+                      setErrorMessage('');
+                    }}
+                    style={{ fontSize: '0.82rem', padding: '8px 16px' }}
+                  >
+                    Hủy chọn
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleBaseWoUploadSubmit}
+                    style={{ fontSize: '0.86rem', padding: '8px 24px', background: '#8b5cf6', borderColor: '#8b5cf6', gap: '8px' }}
+                  >
+                    <Database size={16} /> Bắt Đầu Xử Lý &amp; Đồng Bộ
+                  </button>
+                </div>
               </div>
             )}
 
@@ -503,11 +580,13 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Clock size={18} className="spin" style={{ color: '#8b5cf6' }} />
                     <strong style={{ fontSize: '0.9rem' }}>
-                      {importStatus?.status === 'PROCESSING' || importStatus?.status === 'PENDING'
-                        ? 'Đang đọc và đồng bộ dữ liệu vào bảng Cố Định Băng Rộng...'
-                        : uploadProgress < 100
-                          ? `Đang tải lên file CĐBR (${uploadProgress}%)...`
-                          : 'Đang chuẩn bị xử lý dữ liệu CĐBR...'
+                      {importStatus?.status === 'COMPLETED' && syncedImportId
+                        ? `Đã xong CĐBR — đang đồng bộ sang Tổng Quan /admin (${syncedStatus?.progress_percent || 0}%)...`
+                        : importStatus?.status === 'PROCESSING' || importStatus?.status === 'PENDING'
+                          ? 'Đang đọc và đồng bộ dữ liệu vào bảng Cố Định Băng Rộng...'
+                          : uploadProgress < 100
+                            ? `Đang tải lên file (${uploadProgress}%)...`
+                            : 'Đang chuẩn bị xử lý dữ liệu CĐBR...'
                       }
                     </strong>
                   </div>
@@ -601,6 +680,16 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
                   </div>
                 </div>
 
+                {syncedImportId && (
+                  <div style={{ marginBottom: '14px', padding: '10px 14px', borderRadius: 'var(--radius-md)', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', fontSize: '0.82rem', fontWeight: 600, color: syncedStatus?.status === 'FAILED' ? 'var(--danger-dark)' : '#0284c7' }}>
+                    {syncedStatus?.status === 'COMPLETED'
+                      ? `✓ Đã đồng bộ xong sang Tổng Quan (/admin): ${(syncedStatus.inserted_count || 0).toLocaleString()} dòng`
+                      : syncedStatus?.status === 'FAILED'
+                        ? `✕ Lỗi đồng bộ sang Tổng Quan (/admin): ${syncedStatus.error_message || 'Không xác định'}`
+                        : `⏳ Đang đồng bộ sang Tổng Quan (/admin): ${syncedStatus?.progress_percent || 0}%...`}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   <button
                     className="btn btn-outline"
@@ -679,7 +768,7 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
                     Lịch Sử Các File Đã Nạp Lên CĐBR (Quản Lý Lưu Trữ)
                   </h3>
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                    Dữ liệu riêng biệt của CĐBR. Bạn có thể <strong>Sử dụng lại file cũ</strong> để nạp lại dữ liệu hoặc <strong>Xoá file</strong> giải phóng dung lượng.
+                    Dữ liệu riêng biệt của CĐBR (tự động giữ tối đa <strong>5 file</strong> mới nhất, file cũ nhất ở cuối danh sách sẽ tự xóa khi nạp file mới).
                   </p>
                 </div>
               </div>
@@ -1196,6 +1285,9 @@ export default function AdminCodinhPage({ onNavigateToCodinh }) {
         </div>
       )}
 
+      {activeTab === 'upload_ton_kho' && (
+        <TonKhoManager />
+      )}
 
     </div>
   );

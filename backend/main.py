@@ -426,17 +426,21 @@ def auto_migrate_db():
 
 auto_migrate_db()
 
-# Ensure CĐBR default org is seeded if empty
+# Ensure CĐBR default org and Tồn Kho sample data are seeded if empty
 try:
     from backend.services.codinh import seed_default_codinh_if_needed
+    from backend.services.ton_kho_service import seed_ton_kho_if_empty
+    from backend.services.import_retention import prune_all_upload_histories
     from backend.database import SessionLocal
     _seed_db = SessionLocal()
     try:
         seed_default_codinh_if_needed(_seed_db)
+        seed_ton_kho_if_empty(_seed_db)
+        prune_all_upload_histories(_seed_db, max_files=5)
     finally:
         _seed_db.close()
 except Exception as _ex:
-    print(f"CĐBR org seed notice: {_ex}")
+    print(f"CĐBR org/ton_kho seed notice: {_ex}")
 
 from backend.api.router_tasks import router as tasks_router
 from backend.api.router_stats import router as stats_router
@@ -452,6 +456,7 @@ from backend.api.router_report_categories import router as reports_router
 from backend.api.router_fixed_wo import router as fixed_wo_router
 from backend.api.router_codinh import router as codinh_router, cleanup_stale_codinh_upload_sessions
 from backend.api.router_device_recall import router as device_recall_router
+from backend.api.router_ton_kho import router as ton_kho_router
 from backend.api.router_quick_links import router as quick_links_router
 from backend.api.router_autodidong import router as autodidong_router
 
@@ -517,6 +522,7 @@ app.include_router(reports_router)
 app.include_router(fixed_wo_router)
 app.include_router(codinh_router)
 app.include_router(device_recall_router, prefix="/api/device-recall", tags=["Thu Hồi Thiết Bị"])
+app.include_router(ton_kho_router, prefix="/api/ton-kho", tags=["Tồn Kho"])
 app.include_router(quick_links_router)
 app.include_router(autodidong_router)
 
@@ -569,7 +575,7 @@ if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
             clean_slug = clean_slug[2:].strip("/")
 
         RESERVED_PATHS = {
-            "thuhoithietbi", "tonghopthietbi", "dieuhanhcodinh", "admincodinh", "codinh", "admin", "search",
+            "thuhoithietbi", "tonghopthietbi", "tonkho", "dieuhanhcodinh", "admincodinh", "codinh", "admin", "search",
             "khac", "kpi", "autodidong", "dashboard", "docs", "openapi.json", "favicon.ico"
         }
         if (

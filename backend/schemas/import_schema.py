@@ -22,6 +22,7 @@ class ImportLogResponse(BaseModel):
     error_message: Optional[str] = None
     filter_spm: Optional[int] = 1
     domain: Optional[str] = "main"
+    synced_import_id: Optional[int] = None
 
     @field_serializer("imported_at")
     def serialize_imported_at(self, dt: datetime, _info):

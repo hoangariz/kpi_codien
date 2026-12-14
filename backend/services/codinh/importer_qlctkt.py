@@ -417,6 +417,11 @@ def import_qlctkt_from_excel(
         import_id = new_log.id
 
     db.commit()
+    try:
+        from backend.services.import_retention import prune_import_logs
+        prune_import_logs(db, "qlctkt", max_files=5, commit=True)
+    except Exception:
+        pass
     bump_qlctkt_version()
 
     # 4. Cross check unmatched employee names and cluster comparison

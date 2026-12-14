@@ -90,7 +90,7 @@ export const codinhApi = {
    * @param {function} onStatusChange - Status callback: (message) => void
    * @param {AbortSignal} abortSignal - Optional signal to cancel upload
    */
-  uploadWoFile: async (file, onProgress = null, onStatusChange = null, abortSignal = null) => {
+  uploadWoFile: async (file, onProgress = null, onStatusChange = null, abortSignal = null, syncBoth = true, filterSpm = false) => {
     let importId = null;
     let chunkSize = DEFAULT_CHUNK_SIZE;
     let totalChunks = 0;
@@ -340,6 +340,7 @@ export const codinhApi = {
         checkAborted();
         try {
           const res = await api.post(`/codinh/wos/chunked/${importId}/finalize`, null, {
+            params: { sync_both: syncBoth, filter_spm: filterSpm },
             timeout: 45000,
             signal: abortSignal,
           });

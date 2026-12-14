@@ -14,6 +14,7 @@ from backend.models.codinh_org import CodinhCluster, CodinhTeam, CodinhEmployee
 from backend.models.task_qlctkt import TaskQlctkt
 from backend.models.quick_link import QuickLink
 from backend.models.auto_report import NetChatGroup, AutoReportLog, AutoReportSchedule, AutoScheduleHistory
+from backend.models.ton_kho import TonKhoImportLog, TonKhoDonVi, TonKhoNhanVien
 
 __all__ = [
     "Employee",
@@ -45,6 +46,9 @@ __all__ = [
     "AutoReportLog",
     "AutoReportSchedule",
     "AutoScheduleHistory",
+    "TonKhoImportLog",
+    "TonKhoDonVi",
+    "TonKhoNhanVien",
 ]
 
 

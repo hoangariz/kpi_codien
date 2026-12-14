@@ -35,7 +35,7 @@ export const importsApi = {
    * @param {function} onStatusChange - Status callback: (message) => void
    * @param {AbortSignal} abortSignal - Optional signal to cancel upload
    */
-  uploadFile: async (file, filterSpm = false, onProgress = null, onStatusChange = null, abortSignal = null) => {
+  uploadFile: async (file, filterSpm = false, onProgress = null, onStatusChange = null, abortSignal = null, syncBoth = true) => {
     let importId = null;
     let chunkSize = DEFAULT_CHUNK_SIZE;
     let totalChunks = 0;
@@ -286,6 +286,7 @@ export const importsApi = {
         checkAborted();
         try {
           const res = await api.post(`/imports/chunked/${importId}/finalize`, null, {
+            params: { sync_both: syncBoth },
             timeout: 45000,
             signal: abortSignal,
           });
