@@ -5,6 +5,7 @@ import TongHopSuCoReport, { getTongHopSuCoCardKpis, buildTongHopSuCoColumns } fr
 import TonTkTheoNgayReport, { getTonTkTheoNgayCardKpis, buildTonTkTheoNgayColumns } from './reports/TonTkTheoNgayReport';
 import NghiemThuTheoNgayReport, { getNghiemThuTheoNgayCardKpis, buildNghiemThuTheoNgayColumns } from './reports/NghiemThuTheoNgayReport';
 import BaoHongThcReport, { getBaoHongThcCardKpis, BAO_HONG_THC_COLUMNS } from './reports/BaoHongThcReport';
+import NsldTongHopReport, { getNsldTongHopCardKpis, buildNsldTongHopColumns } from './reports/NsldTongHopReport';
 
 /**
  * Registry ánh xạ giữa mã báo cáo (report key) và Component giao diện tương ứng.
@@ -66,6 +67,14 @@ export const REPORT_REGISTRY = {
     columns: buildNghiemThuTheoNgayColumns(),
     timeType: 'date',
   },
+  nsld_tong_hop: {
+    key: 'nsld_tong_hop',
+    title: 'Năng suất lao động',
+    component: NsldTongHopReport,
+    getCardKpis: getNsldTongHopCardKpis,
+    columns: buildNsldTongHopColumns(),
+    timeType: 'date',
+  },
 };
 
 /**
@@ -89,6 +98,9 @@ export function getReportConfig(keyOrId) {
   }
   if (str.includes('nghiem_thu_theo_ngay') || (str.includes('nghiem_thu') && str.includes('ngay'))) {
     return REPORT_REGISTRY.nghiem_thu_theo_ngay;
+  }
+  if (str.includes('nsld') || str.includes('nang_suat') || str.includes('năng suất')) {
+    return REPORT_REGISTRY.nsld_tong_hop;
   }
   if (str.includes('ton_tk') || str.includes('theo_ngay')) {
     return REPORT_REGISTRY.ton_tk_theo_ngay;

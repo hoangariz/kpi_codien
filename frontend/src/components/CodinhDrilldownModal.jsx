@@ -161,6 +161,18 @@ function getMetricLabel(metric) {
       return 'Đấu Nối Trong Ngày';
     case 'nsld':
       return 'Năng Suất Lao Động';
+    case 'ton_tac_vu':
+      return 'Tồn Tác Vụ GNOC (Nhóm 1)';
+    case 'ton_tk_dd':
+      return 'Tồn TK - Đường Dây';
+    case 'ton_tk_ldtb':
+      return 'Tồn TK - LĐTB';
+    case 'wo_gnoc':
+      return 'WO GNOC Đóng Trong Ngày (Nhóm 1)';
+    case 'tk_dd':
+      return 'Nghiệm Thu TK - Đường Dây';
+    case 'tk_ldtb':
+      return 'Nghiệm Thu TK - LĐTB';
     case 'ton_duong_day':
       return 'Tồn Đường Dây';
     case 'ton_duong_day_th':

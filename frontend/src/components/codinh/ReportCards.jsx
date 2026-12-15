@@ -9,6 +9,7 @@ const DEFAULT_REPORTS = [
   { key: 'tong_hop_su_co', title: 'Tổng Hợp Sự Cố' },
   { key: 'ton_tk_theo_ngay', title: 'Tồn TK theo ngày' },
   { key: 'nghiem_thu_theo_ngay', title: 'Nghiệm thu theo ngày' },
+  { key: 'nsld_tong_hop', title: 'Năng suất lao động' },
 ];
 
 export default function ReportCards({
@@ -37,6 +38,7 @@ export default function ReportCards({
           const isTongHopSuCo = rep.key === 'tong_hop_su_co';
           const isTonTkTheoNgay = rep.key === 'ton_tk_theo_ngay';
           const isNghiemThuTheoNgay = rep.key === 'nghiem_thu_theo_ngay';
+          const isNsldTongHop = rep.key === 'nsld_tong_hop';
 
           return (
             <div
@@ -69,7 +71,7 @@ export default function ReportCards({
                     {isSelected ? 'Đang Xem' : 'Chọn Báo Cáo'}
                   </span>
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    {isQlctkt || isTongHopSuCo || isTonTkTheoNgay || isNghiemThuTheoNgay ? 'Theo Ngày' : 'Theo Đầu Việc'}
+                    {isQlctkt || isTongHopSuCo || isTonTkTheoNgay || isNghiemThuTheoNgay || isNsldTongHop ? 'Theo Ngày' : 'Theo Đầu Việc'}
                   </span>
                 </div>
 
@@ -86,7 +88,60 @@ export default function ReportCards({
                 </h4>
               </div>
 
-              {isTonTkTheoNgay ? (
+              {isNsldTongHop ? (
+                /* MINI KPI CHO NĂNG SUẤT LAO ĐỘNG */
+                <div
+                  className="card-kpi-summary-row"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gap: '4px',
+                    padding: '8px 4px',
+                    borderRadius: 'var(--radius-md)',
+                    background: isSelected ? 'rgba(139, 92, 246, 0.12)' : 'var(--bg-tertiary)',
+                    border: '1px solid',
+                    borderColor: isSelected ? 'rgba(139, 92, 246, 0.3)' : 'transparent',
+                    textAlign: 'center',
+                    marginTop: '8px',
+                  }}
+                >
+                  <div title="Tổng tồn 4 bảng Nhóm 1 GNOC">
+                    <span style={{ fontSize: '0.60rem', color: 'var(--warning-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                      TỒN TV
+                    </span>
+                    <strong style={{ fontSize: '0.84rem', color: 'var(--warning-dark)', fontFamily: 'var(--font-mono)' }}>
+                      {(Number(rep.ton_tac_vu) || 0).toLocaleString()}
+                    </strong>
+                  </div>
+
+                  <div title="Tổng tồn TK (Đường dây + LĐTB)">
+                    <span style={{ fontSize: '0.60rem', color: 'var(--brand-primary)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                      TỒN TK
+                    </span>
+                    <strong style={{ fontSize: '0.84rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
+                      {((Number(rep.ton_tk_dd) || 0) + (Number(rep.ton_tk_ldtb) || 0)).toLocaleString()}
+                    </strong>
+                  </div>
+
+                  <div title="Tổng WO GNOC + TK nghiệm thu trong ngày">
+                    <span style={{ fontSize: '0.60rem', color: 'var(--success-dark)', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                      ĐÓNG+TK
+                    </span>
+                    <strong style={{ fontSize: '0.84rem', color: 'var(--success-dark)', fontFamily: 'var(--font-mono)' }}>
+                      {((Number(rep.wo_gnoc) || 0) + (Number(rep.tk_dd) || 0) + (Number(rep.tk_ldtb) || 0)).toLocaleString()}
+                    </strong>
+                  </div>
+
+                  <div title="Năng suất lao động bình quân / NV">
+                    <span style={{ fontSize: '0.60rem', color: '#7c3aed', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
+                      NSLĐ
+                    </span>
+                    <strong style={{ fontSize: '0.84rem', color: '#7c3aed', fontFamily: 'var(--font-mono)' }}>
+                      {rep.nsld !== null && rep.nsld !== undefined ? rep.nsld : '—'}
+                    </strong>
+                  </div>
+                </div>
+              ) : isTonTkTheoNgay ? (
                 /* MINI KPI CHO TỒN TK THEO NGÀY (3 CHỈ SỐ: TỔNG TỒN, ≤30 NGÀY, >30 NGÀY) */
                 <div
                   className="card-kpi-summary-row"

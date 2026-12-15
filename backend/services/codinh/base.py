@@ -53,6 +53,11 @@ def clear_codinh_stats_cache():
     except Exception:
         pass
     try:
+        from backend.services.codinh.reports.nsld_tong_hop import clear_nsld_tong_hop_cache
+        clear_nsld_tong_hop_cache()
+    except Exception:
+        pass
+    try:
         from backend.services.codinh.registry import clear_reports_cards_cache
         clear_reports_cards_cache()
     except Exception:

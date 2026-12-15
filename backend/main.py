@@ -27,9 +27,21 @@ import backend.models
 # Create database tables automatically (including report_categories)
 Base.metadata.create_all(bind=engine)
 
+MIGRATION_VERSION = "2026_12_14_v1"
+
+
 def auto_migrate_db():
     from sqlalchemy import text
     with engine.connect() as conn:
+        try:
+            cur_ver = conn.execute(
+                text("SELECT value FROM system_settings WHERE key = 'auto_migrate_version'")
+            ).scalar()
+            if cur_ver == MIGRATION_VERSION:
+                return
+        except Exception:
+            pass
+
         for col_def in [
             "ALTER TABLE import_logs ADD COLUMN stored_filename VARCHAR(255)",
             "ALTER TABLE import_logs ADD COLUMN file_size_bytes INTEGER DEFAULT 0",
@@ -422,6 +434,24 @@ def auto_migrate_db():
                 db_repair.close()
         except Exception as ex:
             print(f"QLCTKT repair cho_ket_thuc notice: {ex}")
+
+        try:
+            existing_ver = conn.execute(
+                text("SELECT key FROM system_settings WHERE key = 'auto_migrate_version'")
+            ).fetchone()
+            if existing_ver:
+                conn.execute(
+                    text("UPDATE system_settings SET value = :v, updated_at = CURRENT_TIMESTAMP WHERE key = 'auto_migrate_version'"),
+                    {"v": MIGRATION_VERSION},
+                )
+            else:
+                conn.execute(
+                    text("INSERT INTO system_settings (key, value, updated_at) VALUES ('auto_migrate_version', :v, CURRENT_TIMESTAMP)"),
+                    {"v": MIGRATION_VERSION},
+                )
+            conn.commit()
+        except Exception:
+            pass
 
 
 auto_migrate_db()

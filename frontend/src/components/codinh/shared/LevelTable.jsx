@@ -1547,7 +1547,7 @@ export default function LevelTable({
           background: 'var(--bg-secondary)',
         }}
       >
-        <table className={`excel-table ${reportKey === 'qlctkt_trien_khai' || reportKey === 'tong_hop_su_co' || reportKey === 'nghiem_thu_theo_ngay' ? 'qlctkt-table' : ''}`} style={{ width: 'max-content', borderCollapse: 'collapse', tableLayout: 'auto' }}>
+        <table className={`excel-table ${reportKey === 'qlctkt_trien_khai' || reportKey === 'tong_hop_su_co' || reportKey === 'nghiem_thu_theo_ngay' || reportKey === 'nsld_tong_hop' ? 'qlctkt-table' : ''}`} style={{ width: 'max-content', borderCollapse: 'collapse', tableLayout: 'auto' }}>
           <thead>
             {multiTierHeaderRows && multiTierHeaderRows.length > 0 ? (
               multiTierHeaderRows.map((tierCells, tierIdx) => (

@@ -11,6 +11,10 @@ if is_sqlite:
     engine = create_engine(
         DATABASE_URL,
         connect_args={"check_same_thread": False, "timeout": 60},
+        pool_size=30,
+        max_overflow=50,
+        pool_timeout=60,
+        pool_pre_ping=True,
         echo=False
     )
 

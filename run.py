@@ -27,9 +27,9 @@ def step_1_seed_database():
         from backend.services.etl_service import process_excel_import
 
         db = SessionLocal()
-        task_count = db.query(Task).count()
-        if task_count > 0:
-            print(f"  -> Cơ sở dữ liệu đã sẵn sàng ({task_count} công việc).")
+        has_tasks = db.query(Task.ma_cong_viec).limit(1).first() is not None
+        if has_tasks:
+            print("  -> Cơ sở dữ liệu đã sẵn sàng.")
             db.close()
             return
 
@@ -102,14 +102,30 @@ def main():
         "--limit-concurrency", "50",  # Giới hạn concurrent connections
         "--backlog", "128",
     ]
-    # Trên môi trường Windows (local), bật --reload để tự nhận code mới khi chỉnh sửa
+    # Trên môi trường Windows (local), chỉ watch thư mục backend để tránh tốn thời gian/quá tải node_modules, uploads, db-wal
     if os.name == "nt":
-        uvicorn_cmd.append("--reload")
+        uvicorn_cmd.extend(["--reload", "--reload-dir", "backend"])
 
     backend_proc = subprocess.Popen(
         uvicorn_cmd,
         cwd=str(ROOT_DIR)
     )
+
+    # Chờ Backend sẵn sàng lắng nghe cổng 8000 trước khi mở Vite để tránh lỗi proxy ECONNREFUSED
+    import urllib.request
+    print("  -> Đang chờ Backend mở cổng 8000...", end="", flush=True)
+    for _ in range(60):
+        if backend_proc.poll() is not None:
+            break
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=1) as resp:
+                if resp.status == 200:
+                    print(" Sẵn sàng!")
+                    break
+        except Exception:
+            time.sleep(0.5)
+    else:
+        print(" (tiếp tục mở Frontend)")
 
     # Step 4: Start frontend
     npm_cmd = "npm.cmd" if os.name == "nt" else "npm"

@@ -16,9 +16,11 @@ from backend.services.codinh.reports.tong_hop_su_co import TongHopSuCoReport
 from backend.services.codinh.reports.ton_tk_theo_ngay import TonTkTheoNgayReport
 from backend.services.codinh.reports.nghiem_thu_theo_ngay import NghiemThuTheoNgayReport
 from backend.services.codinh.reports.bao_hong_thc import BaoHongThcReport
+from backend.services.codinh.reports.nsld_tong_hop import NsldTongHopReport
 
 _cards_cache: Dict[str, Any] = {}
 _cards_cache_lock = threading.Lock()
+_cards_inflight_locks: Dict[str, threading.Lock] = {}
 
 
 def clear_reports_cards_cache():
@@ -34,6 +36,7 @@ REPORTS: Dict[str, BaseReport] = {
     "ton_tk_theo_ngay": TonTkTheoNgayReport(),
     "nghiem_thu_theo_ngay": NghiemThuTheoNgayReport(),
     "bao_hong_thc": BaoHongThcReport(),
+    "nsld_tong_hop": NsldTongHopReport(),
 }
 
 # Legacy category id map for backward compatibility
@@ -78,6 +81,8 @@ def get_report(key_or_id: Optional[Union[str, int]] = None) -> BaseReport:
         if "su_co" in lower_key and k == "tong_hop_su_co":
             return rep
         if ("nghiem_thu" in lower_key and "ngay" in lower_key) and k == "nghiem_thu_theo_ngay":
+            return rep
+        if ("nsld" in lower_key or "nang_suat" in lower_key) and k == "nsld_tong_hop":
             return rep
         if ("ton_tk" in lower_key or "theo_ngay" in lower_key) and k == "ton_tk_theo_ngay":
             return rep
@@ -148,6 +153,14 @@ def _compute_single_card(rep_key: str, target_month: Optional[str]) -> Dict[str,
             "qua_han_pda": summ.get("qua_han_pda", 0),
             "ton_thay_hop": summ.get("ton_thay_hop", 0),
             "qua_han_thay_hop": summ.get("qua_han_thay_hop", 0),
+            "so_nv": summ.get("so_nv", 0),
+            "ton_tac_vu": summ.get("ton_tac_vu", 0),
+            "ton_tk_dd": summ.get("ton_tk_dd", 0),
+            "ton_tk_ldtb": summ.get("ton_tk_ldtb", 0),
+            "wo_gnoc": summ.get("wo_gnoc", 0),
+            "tk_dd": summ.get("tk_dd", 0),
+            "tk_ldtb": summ.get("tk_ldtb", 0),
+            "nsld": summ.get("nsld", 0),
             "selected_date": stats.get("selected_date"),
         }
     except Exception as ex:
@@ -189,23 +202,30 @@ def get_reports_summary_cards(db: Session, target_month: Optional[str] = None) -
     with _cards_cache_lock:
         if cache_key in _cards_cache:
             return _cards_cache[cache_key]
+        key_lock = _cards_inflight_locks.setdefault(cache_key, threading.Lock())
 
-    keys_order = list(REPORTS.keys())
-    cards_dict = {}
+    # Singleflight per cache_key: concurrent requests wait and reuse the computed cards
+    with key_lock:
+        with _cards_cache_lock:
+            if cache_key in _cards_cache:
+                return _cards_cache[cache_key]
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(keys_order)) as executor:
-        future_to_key = {
-            executor.submit(_compute_single_card, k, target_month): k
-            for k in keys_order
-        }
-        for future in concurrent.futures.as_completed(future_to_key):
-            k = future_to_key[future]
-            try:
-                cards_dict[k] = future.result()
-            except Exception as e:
-                cards_dict[k] = {"key": k, "error": str(e)}
+        keys_order = list(REPORTS.keys())
+        cards_dict = {}
 
-    ordered_cards = [cards_dict[k] for k in keys_order if k in cards_dict]
-    with _cards_cache_lock:
-        _cards_cache[cache_key] = ordered_cards
-    return ordered_cards
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(keys_order))) as executor:
+            future_to_key = {
+                executor.submit(_compute_single_card, k, target_month): k
+                for k in keys_order
+            }
+            for future in concurrent.futures.as_completed(future_to_key):
+                k = future_to_key[future]
+                try:
+                    cards_dict[k] = future.result()
+                except Exception as e:
+                    cards_dict[k] = {"key": k, "error": str(e)}
+
+        ordered_cards = [cards_dict[k] for k in keys_order if k in cards_dict]
+        with _cards_cache_lock:
+            _cards_cache[cache_key] = ordered_cards
+        return ordered_cards

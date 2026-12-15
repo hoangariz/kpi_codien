@@ -26,7 +26,8 @@ export default function CodinhPage() {
     selectedReportKey === 'qlctkt_trien_khai' ||
     selectedReportKey === 'tong_hop_su_co' ||
     selectedReportKey === 'ton_tk_theo_ngay' ||
-    selectedReportKey === 'nghiem_thu_theo_ngay';
+    selectedReportKey === 'nghiem_thu_theo_ngay' ||
+    selectedReportKey === 'nsld_tong_hop';
 
   // Drilldown & Detail modals
   const [drilldownFilter, setDrilldownFilter] = useState(null);
@@ -141,7 +142,8 @@ export default function CodinhPage() {
       repKey === 'qlctkt_trien_khai' ||
       repKey === 'tong_hop_su_co' ||
       repKey === 'ton_tk_theo_ngay' ||
-      repKey === 'nghiem_thu_theo_ngay';
+      repKey === 'nghiem_thu_theo_ngay' ||
+      repKey === 'nsld_tong_hop';
 
     if (repKey !== selectedReportKey) {
       if (isDateRep) {
