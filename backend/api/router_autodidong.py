@@ -731,10 +731,21 @@ def update_schedule_endpoint(schedule_id: int, payload: AutoScheduleUpdate, db: 
         if grp:
             row.channel_id = grp.channel_id
             row.channel_name = grp.name
+            row.target_type = "group"
+            row.dm_username = None
 
     for k, v in data.items():
         if hasattr(row, k):
             setattr(row, k, v)
+
+    if (row.target_type or "").lower() == "dm":
+        dm_u = (row.dm_username or "").strip().lstrip("@")
+        if not dm_u:
+            raise HTTPException(status_code=400, detail="Vui lòng nhập username người nhận DM!")
+        row.dm_username = dm_u
+        row.channel_name = f"DM @{dm_u}"
+        row.netchat_group_id = None
+        row.channel_id = None
 
     new_active = bool(row.is_active)
     if new_active != prev_active:

@@ -26,6 +26,9 @@ import {
   Play,
   Pause,
   Calendar,
+  Pencil,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import autodidongApi from '../api/autodidongApi';
 import { generateReportImages } from '../utils/tableImageRenderer';
@@ -103,6 +106,12 @@ export default function AutodidongPage() {
   const [schedName, setSchedName] = useState('');
   const [schedUseGemini, setSchedUseGemini] = useState(true);
   const [runningSchedId, setRunningSchedId] = useState(null);
+  const [editingSchedId, setEditingSchedId] = useState(null);
+  const [editSchedForm, setEditSchedForm] = useState({});
+
+  // Compact Logs state
+  const [expandedLogIds, setExpandedLogIds] = useState({});
+  const [historySectionFilter, setHistorySectionFilter] = useState('all'); // 'all' | 'sent' | 'schedule'
 
   // Settings Tab State
   const [geminiApiKeyInput, setGeminiApiKeyInput] = useState('');
@@ -166,7 +175,7 @@ export default function AutodidongPage() {
   const { data: scheduleHistoryData, refetch: refetchScheduleHistory } = useQuery({
     queryKey: ['autodidong-schedule-history'],
     queryFn: () => autodidongApi.getScheduleHistory(60),
-    enabled: activeTab === 'schedules',
+    enabled: activeTab === 'logs',
   });
 
   // Sync settings into local form states
@@ -450,6 +459,17 @@ export default function AutodidongPage() {
       refetchScheduleHistory();
     },
     onError: (err) => alert('Lỗi cập nhật lịch: ' + (err.response?.data?.detail || err.message)),
+  });
+
+  const updateScheduleMutation = useMutation({
+    mutationFn: ({ id, payload }) => autodidongApi.updateSchedule(id, payload),
+    onSuccess: () => {
+      setEditingSchedId(null);
+      setEditSchedForm({});
+      refetchSchedules();
+      refetchScheduleHistory();
+    },
+    onError: (err) => alert('Lỗi cập nhật giờ/lịch: ' + (err.response?.data?.detail || err.message)),
   });
 
   const deleteScheduleMutation = useMutation({
@@ -1302,6 +1322,14 @@ export default function AutodidongPage() {
                 <button
                   type="button"
                   className="btn btn-outline"
+                  onClick={() => setActiveTab('logs')}
+                  style={{ padding: '6px 12px', fontSize: '0.78rem', gap: '5px' }}
+                >
+                  <History size={13} /> Lịch sử & Khôi phục
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
                   onClick={() => refetchSchedules()}
                   style={{ padding: '6px 12px', fontSize: '0.78rem', gap: '5px' }}
                 >
@@ -1535,13 +1563,34 @@ export default function AutodidongPage() {
                           ? `1 lần (${sch.run_date || '--'})`
                           : `Thứ: ${(sch.days_of_week || '').split(',').filter(Boolean).map((d) => ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][Number(d)] || d).join(', ')}`;
                   const isRunningThis = runningSchedId === sch.id;
+                  const isEditingThis = editingSchedId === sch.id;
+                  const openEditForm = () => {
+                    setEditingSchedId(sch.id);
+                    setEditSchedForm({
+                      name: sch.name || '',
+                      schedule_time: sch.schedule_time || '08:30',
+                      frequency: sch.frequency || 'daily',
+                      days_of_week: (sch.days_of_week || '0,1,2,3,4').split(',').filter(Boolean),
+                      run_date: sch.run_date || new Date().toISOString().slice(0, 10),
+                      use_gemini: Boolean(sch.use_gemini),
+                      image_mode: sch.image_mode || 'merged',
+                      exclude_tu_choi: Boolean(sch.exclude_tu_choi),
+                      target_type: sch.target_type || 'group',
+                      netchat_group_id: sch.netchat_group_id ? String(sch.netchat_group_id) : '',
+                      dm_username: sch.dm_username || '',
+                    });
+                  };
                   return (
                     <div
                       key={sch.id}
                       style={{
                         padding: '12px 14px',
                         borderRadius: 'var(--radius-md)',
-                        border: sch.is_active ? '1.5px solid rgba(2, 132, 199, 0.35)' : '1px solid var(--border-color)',
+                        border: isEditingThis
+                          ? '1.5px solid var(--brand-primary)'
+                          : sch.is_active
+                            ? '1.5px solid rgba(2, 132, 199, 0.35)'
+                            : '1px solid var(--border-color)',
                         background: sch.is_active ? 'var(--bg-secondary)' : 'var(--bg-tertiary)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -1551,7 +1600,7 @@ export default function AutodidongPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
+                            <span style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)' }}>
                               {sch.schedule_time}
                             </span>
                             <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{sch.name}</span>
@@ -1570,6 +1619,21 @@ export default function AutodidongPage() {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => (isEditingThis ? setEditingSchedId(null) : openEditForm())}
+                            style={{
+                              padding: '5px 10px',
+                              fontSize: '0.76rem',
+                              gap: '4px',
+                              borderColor: isEditingThis ? 'var(--brand-primary)' : undefined,
+                              color: isEditingThis ? 'var(--brand-primary)' : undefined,
+                            }}
+                          >
+                            <Pencil size={13} />
+                            {isEditingThis ? 'Đóng sửa' : 'Sửa giờ / lịch'}
+                          </button>
                           <button
                             type="button"
                             className="btn btn-outline"
@@ -1605,6 +1669,222 @@ export default function AutodidongPage() {
                         </div>
                       </div>
 
+                      {isEditingThis && (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'var(--bg-tertiary)',
+                            border: '1px solid var(--brand-primary)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '10px',
+                          }}
+                        >
+                          <div className="auto-group-form">
+                            <div>
+                              <span className="auto-sublabel">Giờ gửi (VN) *</span>
+                              <input
+                                type="time"
+                                className="select-filter auto-input"
+                                value={editSchedForm.schedule_time || '08:30'}
+                                onChange={(e) => setEditSchedForm((f) => ({ ...f, schedule_time: e.target.value }))}
+                                style={{ fontWeight: 700 }}
+                              />
+                            </div>
+                            <div>
+                              <span className="auto-sublabel">Tần suất</span>
+                              <select
+                                className="select-filter auto-input"
+                                value={editSchedForm.frequency || 'daily'}
+                                onChange={(e) => setEditSchedForm((f) => ({ ...f, frequency: e.target.value }))}
+                              >
+                                <option value="daily">Hằng ngày</option>
+                                <option value="weekdays">Thứ 2 - Thứ 6</option>
+                                <option value="custom_days">Chọn thứ trong tuần</option>
+                                <option value="once">1 lần duy nhất</option>
+                              </select>
+                            </div>
+                            <div>
+                              <span className="auto-sublabel">Nhận tin NetChat</span>
+                              <select
+                                className="select-filter auto-input"
+                                value={editSchedForm.target_type === 'dm' ? '__dm__' : (editSchedForm.netchat_group_id || '')}
+                                onChange={(e) => {
+                                  if (e.target.value === '__dm__') {
+                                    setEditSchedForm((f) => ({ ...f, target_type: 'dm' }));
+                                  } else {
+                                    setEditSchedForm((f) => ({ ...f, target_type: 'group', netchat_group_id: e.target.value }));
+                                  }
+                                }}
+                              >
+                                <option value="">-- Chọn nhóm --</option>
+                                {(groupsData || [])
+                                  .filter((g) => g.is_active)
+                                  .map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                      {g.name}
+                                    </option>
+                                  ))}
+                                <option value="__dm__">Gửi DM theo username...</option>
+                              </select>
+                            </div>
+                            <div>
+                              <span className="auto-sublabel">
+                                {editSchedForm.target_type === 'dm' ? 'Username DM *' : 'Tên lịch hẹn'}
+                              </span>
+                              {editSchedForm.target_type === 'dm' ? (
+                                <input
+                                  type="text"
+                                  className="select-filter auto-input"
+                                  value={editSchedForm.dm_username || ''}
+                                  onChange={(e) => setEditSchedForm((f) => ({ ...f, dm_username: e.target.value }))}
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  className="select-filter auto-input"
+                                  value={editSchedForm.name || ''}
+                                  onChange={(e) => setEditSchedForm((f) => ({ ...f, name: e.target.value }))}
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <span className="auto-sublabel">Chế độ ảnh</span>
+                              <select
+                                className="select-filter auto-input"
+                                value={editSchedForm.image_mode || 'merged'}
+                                onChange={(e) => setEditSchedForm((f) => ({ ...f, image_mode: e.target.value }))}
+                              >
+                                {IMAGE_MODE_OPTIONS.map((o) => (
+                                  <option key={o.value} value={o.value}>{o.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+                              <label className="auto-checkbox-row">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(editSchedForm.use_gemini)}
+                                  onChange={(e) => setEditSchedForm((f) => ({ ...f, use_gemini: e.target.checked }))}
+                                  style={{ accentColor: 'var(--brand-primary)' }}
+                                />
+                                <span>Dùng Gemini AI</span>
+                              </label>
+                              <label className="auto-checkbox-row">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(editSchedForm.exclude_tu_choi)}
+                                  onChange={(e) => setEditSchedForm((f) => ({ ...f, exclude_tu_choi: e.target.checked }))}
+                                  style={{ accentColor: '#e11d48' }}
+                                />
+                                <span>Ẩn WO từ chối</span>
+                              </label>
+
+                              {editSchedForm.frequency === 'once' && (
+                                <input
+                                  type="date"
+                                  className="select-filter auto-input"
+                                  value={editSchedForm.run_date || ''}
+                                  onChange={(e) => setEditSchedForm((f) => ({ ...f, run_date: e.target.value }))}
+                                  style={{ width: 'auto' }}
+                                />
+                              )}
+
+                              {editSchedForm.frequency === 'custom_days' && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                  {[
+                                    { v: '0', l: 'T2' },
+                                    { v: '1', l: 'T3' },
+                                    { v: '2', l: 'T4' },
+                                    { v: '3', l: 'T5' },
+                                    { v: '4', l: 'T6' },
+                                    { v: '5', l: 'T7' },
+                                    { v: '6', l: 'CN' },
+                                  ].map((d) => {
+                                    const arr = editSchedForm.days_of_week || [];
+                                    const on = arr.includes(d.v);
+                                    return (
+                                      <button
+                                        key={d.v}
+                                        type="button"
+                                        onClick={() =>
+                                          setEditSchedForm((f) => {
+                                            const cur = f.days_of_week || [];
+                                            return {
+                                              ...f,
+                                              days_of_week: cur.includes(d.v) ? cur.filter((x) => x !== d.v) : [...cur, d.v].sort(),
+                                            };
+                                          })
+                                        }
+                                        style={{
+                                          padding: '3px 8px',
+                                          borderRadius: '10px',
+                                          fontSize: '0.73rem',
+                                          fontWeight: 700,
+                                          cursor: 'pointer',
+                                          border: on ? '1px solid var(--brand-primary)' : '1px solid var(--border-color)',
+                                          background: on ? 'var(--brand-primary)' : 'var(--bg-secondary)',
+                                          color: on ? '#fff' : 'var(--text-secondary)',
+                                        }}
+                                      >
+                                        {d.l}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={() => setEditingSchedId(null)}
+                                style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+                              >
+                                Hủy
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={updateScheduleMutation.isPending}
+                                onClick={() => {
+                                  updateScheduleMutation.mutate({
+                                    id: sch.id,
+                                    payload: {
+                                      name: (editSchedForm.name || '').trim() || sch.name,
+                                      schedule_time: editSchedForm.schedule_time,
+                                      frequency: editSchedForm.frequency,
+                                      days_of_week:
+                                        editSchedForm.frequency === 'custom_days'
+                                          ? (editSchedForm.days_of_week || []).join(',')
+                                          : undefined,
+                                      run_date: editSchedForm.frequency === 'once' ? editSchedForm.run_date : undefined,
+                                      use_gemini: Boolean(editSchedForm.use_gemini),
+                                      image_mode: editSchedForm.image_mode,
+                                      exclude_tu_choi: Boolean(editSchedForm.exclude_tu_choi),
+                                      target_type: editSchedForm.target_type,
+                                      netchat_group_id:
+                                        editSchedForm.target_type === 'group' && editSchedForm.netchat_group_id
+                                          ? Number(editSchedForm.netchat_group_id)
+                                          : null,
+                                      dm_username: editSchedForm.target_type === 'dm' ? editSchedForm.dm_username : null,
+                                    },
+                                  });
+                                }}
+                                style={{ padding: '6px 14px', fontSize: '0.78rem', fontWeight: 700 }}
+                              >
+                                {updateScheduleMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '0.74rem', color: 'var(--text-muted)', borderTop: '1px dashed var(--border-color)', paddingTop: '6px' }}>
                         <span>
                           Lần chạy tới: <strong style={{ color: 'var(--brand-primary)' }}>{sch.next_run_display}</strong>
@@ -1626,101 +1906,6 @@ export default function AutodidongPage() {
                         <div style={{ fontSize: '0.74rem', color: 'var(--danger-dark)', fontWeight: 600 }}>
                           Lỗi gần nhất: {sch.last_error}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Schedule Lifecycle & Run History (with Restore for Deleted Schedules!) */}
-          <div className="table-card auto-panel-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <History size={17} style={{ color: 'var(--brand-primary)' }} />
-                  <span>Lịch Sử Hẹn Giờ (Tạo / Tạm dừng / Bật lại / Chạy / Đã Xóa)</span>
-                </h3>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                  Ghi lại toàn bộ lịch hẹn đã tạo, tạm dừng hoặc xóa — có thể bấm "Khôi phục" ngay nếu xóa nhầm.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => refetchScheduleHistory()}
-                style={{ padding: '6px 12px', fontSize: '0.78rem', gap: '5px' }}
-              >
-                <RefreshCw size={13} /> Làm mới
-              </button>
-            </div>
-
-            {!scheduleHistoryData || scheduleHistoryData.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '0.84rem', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-md)' }}>
-                Chưa có nhật ký lịch hẹn nào.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {scheduleHistoryData.map((h) => {
-                  const actionMeta = {
-                    CREATED: { label: 'Tạo mới', cls: 'badge-info' },
-                    UPDATED: { label: 'Cập nhật', cls: 'badge-info' },
-                    PAUSED: { label: 'Tạm dừng', cls: 'badge-warning' },
-                    RESUMED: { label: 'Bật lại', cls: 'badge-success' },
-                    DELETED: { label: 'Đã xóa', cls: 'badge-danger' },
-                    RESTORED: { label: 'Khôi phục', cls: 'badge-success' },
-                    RUN_AUTO: { label: 'Chạy tự động', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
-                    RUN_MANUAL: { label: 'Chạy thử', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
-                  }[h.action] || { label: h.action, cls: 'badge-neutral' };
-
-                  return (
-                    <div
-                      key={h.id}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--border-color)',
-                        background: h.action === 'DELETED' ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-tertiary)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: '1 1 280px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                          <span className={`badge ${actionMeta.cls}`} style={{ fontSize: '0.7rem' }}>
-                            {actionMeta.label}
-                          </span>
-                          <strong style={{ fontSize: '0.84rem' }}>{h.schedule_name}</strong>
-                          {h.schedule_time && (
-                            <span style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', color: 'var(--brand-primary)', fontWeight: 700 }}>
-                              {h.schedule_time}
-                            </span>
-                          )}
-                          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                            {h.created_at || '--'}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                          {h.report_name ? <>Bảng: <strong>{h.report_name}</strong> • </> : null}
-                          {h.channel_name ? <>Nhận: <strong>{h.channel_name}</strong> • </> : null}
-                          <span>{h.detail}</span>
-                        </div>
-                      </div>
-
-                      {h.can_restore && (
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          disabled={restoreScheduleMutation.isPending}
-                          onClick={() => restoreScheduleMutation.mutate(h.id)}
-                          style={{ padding: '5px 11px', fontSize: '0.76rem', fontWeight: 700, gap: '5px', background: 'var(--bg-secondary)' }}
-                        >
-                          <RefreshCw size={12} /> Khôi Phục
-                        </button>
                       )}
                     </div>
                   );
@@ -2427,219 +2612,295 @@ export default function AutodidongPage() {
         </div>
       )}
 
-      {/* ================= TAB 3: HISTORY LOGS ================= */}
+      {/* ================= TAB 3: HISTORY LOGS (COMPACT SENT LOGS + SCHEDULE HISTORY) ================= */}
       {activeTab === 'logs' && (
-        <div className="table-card auto-panel-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 style={{ fontSize: '0.98rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <History size={18} style={{ color: 'var(--brand-primary)' }} />
-              <span>Lịch Sử Gửi Báo Cáo</span>
-            </h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Sub-filter bar */}
+          <div className="table-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: 'Tất cả lịch sử' },
+                { id: 'sent', label: `Tin đã gửi (${logsData?.length || 0})` },
+                { id: 'schedule', label: `Thao tác lịch hẹn (${scheduleHistoryData?.length || 0})` },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setHistorySectionFilter(t.id)}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: '16px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: historySectionFilter === t.id ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-color)',
+                    background: historySectionFilter === t.id ? 'var(--brand-primary)' : 'var(--bg-tertiary)',
+                    color: historySectionFilter === t.id ? '#fff' : 'var(--text-secondary)',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               className="btn btn-outline"
-              onClick={() => refetchLogs()}
-              style={{ padding: '6px 12px', fontSize: '0.8rem', gap: '5px' }}
+              onClick={() => {
+                refetchLogs();
+                refetchScheduleHistory();
+              }}
+              style={{ padding: '5px 11px', fontSize: '0.78rem', gap: '5px' }}
             >
-              <RefreshCw size={14} /> Làm mới
+              <RefreshCw size={13} /> Làm mới
             </button>
           </div>
 
-          <div className="auto-desktop-only" style={{ overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
-            <table className="excel-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: '150px', textAlign: 'left' }}>Thời Gian</th>
-                  <th style={{ width: '100px', textAlign: 'center' }}>Phạm Vi</th>
-                  <th style={{ minWidth: '180px', textAlign: 'left' }}>Bảng Báo Cáo</th>
-                  <th style={{ width: '160px', textAlign: 'left' }}>Nhóm Nhận</th>
-                  <th style={{ width: '70px', textAlign: 'center' }}>Ảnh</th>
-                  <th style={{ width: '90px', textAlign: 'center' }}>Trạng Thái</th>
-                  <th style={{ minWidth: '280px', textAlign: 'left' }}>Nội Dung</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!logsData || logsData.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}>
-                      Chưa có lịch sử gửi báo cáo nào.
-                    </td>
-                  </tr>
-                ) : (
-                  logsData.map((l) => (
-                    <tr key={l.id} className="excel-row">
-                      <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {l.created_at ? new Date(l.created_at + 'Z').toLocaleString('vi-VN') : '--'}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>{l.scope}</span>
-                      </td>
-                      <td style={{ fontWeight: 700, fontSize: '0.82rem' }}>{l.report_name}</td>
-                      <td style={{ fontSize: '0.8rem' }}>{l.channel_name || l.channel_id}</td>
-                      <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)' }}>{l.image_count}</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className={`badge ${l.status === 'SENT' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.72rem' }}>
-                          {l.status === 'SENT' ? 'Đã gửi' : 'Lỗi'}
-                        </span>
-                      </td>
-                      <td style={{ fontSize: '0.78rem' }}>
-                        <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', maxHeight: '110px', overflowY: 'auto' }}>
-                          {l.message_text}
-                        </pre>
-                        {l.error_detail && (
-                          <div style={{ color: 'var(--danger-dark)', marginTop: '4px', fontWeight: 600 }}>
-                            Lỗi: {l.error_detail}
-                          </div>
-                        )}
-                      </td>
+          {/* 1. Compact Sent Reports Log */}
+          {(historySectionFilter === 'all' || historySectionFilter === 'sent') && (
+            <div className="table-card auto-panel-card" style={{ gap: '10px' }}>
+              <h3 style={{ fontSize: '0.94rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '7px' }}>
+                <History size={16} style={{ color: 'var(--brand-primary)' }} />
+                <span>Lịch Sử Tin Đã Gửi</span>
+              </h3>
+
+              <div className="auto-desktop-only" style={{ overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
+                <table className="excel-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '132px', textAlign: 'left' }}>Thời Gian</th>
+                      <th style={{ minWidth: '170px', textAlign: 'left' }}>Bảng Báo Cáo</th>
+                      <th style={{ width: '150px', textAlign: 'left' }}>Nhóm Nhận</th>
+                      <th style={{ width: '56px', textAlign: 'center' }}>Ảnh</th>
+                      <th style={{ width: '78px', textAlign: 'center' }}>Trạng Thái</th>
+                      <th style={{ minWidth: '240px', textAlign: 'left' }}>Nội Dung (Gọn)</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile Logs Card View */}
-          <div className="auto-mobile-only">
-            {!logsData || logsData.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                Chưa có lịch sử gửi báo cáo nào.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {logsData.map((l) => (
-                  <div
-                    key={l.id}
-                    style={{
-                      padding: '12px',
-                      background: 'var(--bg-tertiary)',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-color)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        {l.created_at ? new Date(l.created_at + 'Z').toLocaleString('vi-VN') : '--'}
-                      </span>
-                      <span className={`badge ${l.status === 'SENT' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.7rem' }}>
-                        {l.status === 'SENT' ? 'Đã gửi' : 'Lỗi'} ({l.image_count} ảnh)
-                      </span>
-                    </div>
-                    <strong style={{ fontSize: '0.86rem' }}>{l.report_name}</strong>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                      Nhóm: <strong>{l.channel_name || l.channel_id}</strong> • Phạm vi: {l.scope}
-                    </div>
-                    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', fontSize: '0.76rem', background: 'var(--bg-secondary)', padding: '8px', borderRadius: '6px', maxHeight: '140px', overflowY: 'auto' }}>
-                      {l.message_text}
-                    </pre>
-                    {l.error_detail && (
-                      <div style={{ color: 'var(--danger-dark)', fontSize: '0.76rem', fontWeight: 600, wordBreak: 'break-word' }}>
-                        Lỗi: {l.error_detail}
-                      </div>
+                  </thead>
+                  <tbody>
+                    {!logsData || logsData.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '18px', color: 'var(--text-muted)' }}>
+                          Chưa có lịch sử gửi báo cáo nào.
+                        </td>
+                      </tr>
+                    ) : (
+                      logsData.map((l) => {
+                        const isExpanded = Boolean(expandedLogIds[l.id]);
+                        const singleLine = String(l.message_text || '').replace(/\s+/g, ' ').trim();
+                        return (
+                          <tr key={l.id} className="excel-row">
+                            <td style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', padding: '6px 8px' }}>
+                              {l.created_at ? new Date(l.created_at + 'Z').toLocaleString('vi-VN') : '--'}
+                            </td>
+                            <td style={{ fontWeight: 700, fontSize: '0.79rem', padding: '6px 8px' }}>{l.report_name}</td>
+                            <td style={{ fontSize: '0.76rem', padding: '6px 8px' }}>{l.channel_name || l.channel_id}</td>
+                            <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.76rem', padding: '6px 8px' }}>{l.image_count}</td>
+                            <td style={{ textAlign: 'center', padding: '6px 8px' }}>
+                              <span className={`badge ${l.status === 'SENT' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.68rem', padding: '1px 6px' }}>
+                                {l.status === 'SENT' ? 'Đã gửi' : 'Lỗi'}
+                              </span>
+                            </td>
+                            <td style={{ fontSize: '0.76rem', padding: '6px 8px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <span
+                                  style={{
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    maxWidth: '340px',
+                                    color: 'var(--text-secondary)',
+                                    fontFamily: 'var(--font-mono)',
+                                  }}
+                                  title={singleLine}
+                                >
+                                  {singleLine}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedLogIds((prev) => ({ ...prev, [l.id]: !prev[l.id] }))}
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: 'var(--brand-primary)',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '2px',
+                                    flexShrink: 0,
+                                    padding: 0,
+                                  }}
+                                >
+                                  {isExpanded ? <><ChevronUp size={12} /> Ẩn</> : <><ChevronDown size={12} /> Xem</>}
+                                </button>
+                              </div>
+                              {isExpanded && (
+                                <pre style={{ margin: '6px 0 0 0', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', fontSize: '0.74rem', background: 'var(--bg-tertiary)', padding: '6px 8px', borderRadius: '4px', maxHeight: '180px', overflowY: 'auto' }}>
+                                  {l.message_text}
+                                </pre>
+                              )}
+                              {l.error_detail && (
+                                <div style={{ color: 'var(--danger-dark)', marginTop: '3px', fontWeight: 600, fontSize: '0.72rem' }}>
+                                  Lỗi: {l.error_detail}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
-                  </div>
-                ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-          </div>
 
-          {/* Schedule Lifecycle & Run History (with Restore for Deleted Schedules!) */}
-          <div className="table-card auto-panel-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              {/* Compact Mobile Logs */}
+              <div className="auto-mobile-only">
+                {!logsData || logsData.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                    Chưa có lịch sử gửi báo cáo nào.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {logsData.map((l) => {
+                      const isExpanded = Boolean(expandedLogIds[l.id]);
+                      return (
+                        <div
+                          key={l.id}
+                          style={{
+                            padding: '8px 10px',
+                            background: 'var(--bg-tertiary)',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-color)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '4px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
+                              {l.created_at ? new Date(l.created_at + 'Z').toLocaleString('vi-VN') : '--'}
+                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span className={`badge ${l.status === 'SENT' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.67rem', padding: '1px 6px' }}>
+                                {l.status === 'SENT' ? 'Đã gửi' : 'Lỗi'} • {l.image_count} ảnh
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedLogIds((prev) => ({ ...prev, [l.id]: !prev[l.id] }))}
+                                style={{ background: 'none', border: 'none', color: 'var(--brand-primary)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                              >
+                                {isExpanded ? 'Ẩn' : 'Xem'}
+                              </button>
+                            </div>
+                          </div>
+                          <div style={{ fontSize: '0.78rem' }}>
+                            <strong>{l.report_name}</strong> → <span style={{ color: 'var(--text-secondary)' }}>{l.channel_name || l.channel_id}</span>
+                          </div>
+                          {isExpanded && (
+                            <pre style={{ margin: '2px 0 0 0', whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', fontSize: '0.73rem', background: 'var(--bg-secondary)', padding: '6px', borderRadius: '4px', maxHeight: '150px', overflowY: 'auto' }}>
+                              {l.message_text}
+                            </pre>
+                          )}
+                          {l.error_detail && (
+                            <div style={{ color: 'var(--danger-dark)', fontSize: '0.72rem', fontWeight: 600 }}>
+                              Lỗi: {l.error_detail}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 2. Compact Schedule Lifecycle & Run History (with Restore for Deleted Schedules!) */}
+          {(historySectionFilter === 'all' || historySectionFilter === 'schedule') && (
+            <div className="table-card auto-panel-card" style={{ gap: '10px' }}>
               <div>
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <History size={17} style={{ color: 'var(--brand-primary)' }} />
-                  <span>Lịch Sử Hẹn Giờ (Tạo / Tạm dừng / Bật lại / Chạy / Đã Xóa)</span>
+                <h3 style={{ fontSize: '0.94rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '7px' }}>
+                  <Clock size={16} style={{ color: 'var(--brand-primary)' }} />
+                  <span>Lịch Sử Hẹn Giờ (Tạo / Sửa / Tạm dừng / Bật lại / Chạy / Đã Xóa)</span>
                 </h3>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                  Ghi lại toàn bộ lịch hẹn đã tạo, tạm dừng hoặc xóa — có thể bấm "Khôi phục" ngay nếu xóa nhầm.
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+                  Lưu lại toàn bộ thay đổi và các lịch đã xóa — bấm "Khôi Phục" để lấy lại lịch xóa nhầm.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => refetchScheduleHistory()}
-                style={{ padding: '6px 12px', fontSize: '0.78rem', gap: '5px' }}
-              >
-                <RefreshCw size={13} /> Làm mới
-              </button>
-            </div>
 
-            {!scheduleHistoryData || scheduleHistoryData.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '0.84rem', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-md)' }}>
-                Chưa có nhật ký lịch hẹn nào.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {scheduleHistoryData.map((h) => {
-                  const actionMeta = {
-                    CREATED: { label: 'Tạo mới', cls: 'badge-info' },
-                    UPDATED: { label: 'Cập nhật', cls: 'badge-info' },
-                    PAUSED: { label: 'Tạm dừng', cls: 'badge-warning' },
-                    RESUMED: { label: 'Bật lại', cls: 'badge-success' },
-                    DELETED: { label: 'Đã xóa', cls: 'badge-danger' },
-                    RESTORED: { label: 'Khôi phục', cls: 'badge-success' },
-                    RUN_AUTO: { label: 'Chạy tự động', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
-                    RUN_MANUAL: { label: 'Chạy thử', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
-                  }[h.action] || { label: h.action, cls: 'badge-neutral' };
+              {!scheduleHistoryData || scheduleHistoryData.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)', fontSize: '0.82rem', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-sm)' }}>
+                  Chưa có nhật ký lịch hẹn nào.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {scheduleHistoryData.map((h) => {
+                    const actionMeta = {
+                      CREATED: { label: 'Tạo mới', cls: 'badge-info' },
+                      UPDATED: { label: 'Sửa lịch', cls: 'badge-info' },
+                      PAUSED: { label: 'Tạm dừng', cls: 'badge-warning' },
+                      RESUMED: { label: 'Bật lại', cls: 'badge-success' },
+                      DELETED: { label: 'Đã xóa', cls: 'badge-danger' },
+                      RESTORED: { label: 'Khôi phục', cls: 'badge-success' },
+                      RUN_AUTO: { label: 'Chạy tự động', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
+                      RUN_MANUAL: { label: 'Chạy thử', cls: h.status === 'SENT' ? 'badge-success' : 'badge-danger' },
+                    }[h.action] || { label: h.action, cls: 'badge-neutral' };
 
-                  return (
-                    <div
-                      key={h.id}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--border-color)',
-                        background: h.action === 'DELETED' ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-tertiary)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: '1 1 280px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                          <span className={`badge ${actionMeta.cls}`} style={{ fontSize: '0.7rem' }}>
-                            {actionMeta.label}
-                          </span>
-                          <strong style={{ fontSize: '0.84rem' }}>{h.schedule_name}</strong>
-                          {h.schedule_time && (
-                            <span style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', color: 'var(--brand-primary)', fontWeight: 700 }}>
-                              {h.schedule_time}
+                    return (
+                      <div
+                        key={h.id}
+                        style={{
+                          padding: '7px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-color)',
+                          background: h.action === 'DELETED' ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-tertiary)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '6px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 260px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span className={`badge ${actionMeta.cls}`} style={{ fontSize: '0.67rem', padding: '1px 6px' }}>
+                              {actionMeta.label}
                             </span>
-                          )}
-                          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                            {h.created_at || '--'}
-                          </span>
+                            <strong style={{ fontSize: '0.8rem' }}>{h.schedule_name}</strong>
+                            {h.schedule_time && (
+                              <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--brand-primary)', fontWeight: 700 }}>
+                                {h.schedule_time}
+                              </span>
+                            )}
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                              {h.created_at || '--'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                            {h.report_name ? <>Bảng: <strong>{h.report_name}</strong> • </> : null}
+                            {h.channel_name ? <>Nhận: <strong>{h.channel_name}</strong> • </> : null}
+                            <span>{h.detail}</span>
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                          {h.report_name ? <>Bảng: <strong>{h.report_name}</strong> • </> : null}
-                          {h.channel_name ? <>Nhận: <strong>{h.channel_name}</strong> • </> : null}
-                          <span>{h.detail}</span>
-                        </div>
-                      </div>
 
-                      {h.can_restore && (
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          disabled={restoreScheduleMutation.isPending}
-                          onClick={() => restoreScheduleMutation.mutate(h.id)}
-                          style={{ padding: '5px 11px', fontSize: '0.76rem', fontWeight: 700, gap: '5px', background: 'var(--bg-secondary)' }}
-                        >
-                          <RefreshCw size={12} /> Khôi Phục
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                        {h.can_restore && (
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            disabled={restoreScheduleMutation.isPending}
+                            onClick={() => restoreScheduleMutation.mutate(h.id)}
+                            style={{ padding: '4px 10px', fontSize: '0.74rem', fontWeight: 700, gap: '4px', background: 'var(--bg-secondary)' }}
+                          >
+                            <RefreshCw size={12} /> Khôi Phục
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
