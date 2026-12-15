@@ -575,5 +575,15 @@ export const codinhApi = {
     const res = await api.get('/codinh/dieuhanh-doi', { params });
     return res.data;
   },
+
+  getTkCharts: async ({ start_date = null, end_date = null, cluster_id = null, team_id = null } = {}) => {
+    const params = {};
+    if (start_date) params.start_date = start_date;
+    if (end_date) params.end_date = end_date;
+    if (cluster_id) params.cluster_id = cluster_id;
+    if (team_id) params.team_id = team_id;
+    const res = await api.get('/codinh/tk-charts', { params });
+    return res.data;
+  },
 };
 

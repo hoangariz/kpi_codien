@@ -411,6 +411,31 @@ export default function CodinhPage() {
           >
             📦 Tra Cứu Tồn Kho →
           </button>
+
+          <button
+            onClick={() => {
+              window.history.pushState({}, '', '/bieudocodinh');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }}
+            className="btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: '#7c3aed',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '5px 14px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+              boxShadow: '0 2px 6px rgba(124, 58, 237, 0.25)',
+            }}
+          >
+            📈 Biểu Đồ TK &amp; Nghiệm Thu →
+          </button>
         </div>
       </div>
 

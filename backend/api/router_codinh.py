@@ -935,6 +935,29 @@ def get_meta_options(db: Session = Depends(get_db)):
     return get_codinh_meta_options(db)
 
 
+@router.get("/tk-charts")
+def get_codinh_tk_charts(
+    start_date: Optional[str] = Query(None, description="Ngày bắt đầu (YYYY-MM-DD), mặc định đầu tháng"),
+    end_date: Optional[str] = Query(None, description="Ngày kết thúc (YYYY-MM-DD), mặc định hôm nay"),
+    cluster_id: Optional[int] = Query(None, description="Lọc theo Cụm"),
+    team_id: Optional[int] = Query(None, description="Lọc theo Đội"),
+    db: Session = Depends(get_db),
+):
+    """Dữ liệu biểu đồ Nghiệm thu theo ngày & Tồn TK theo ngày theo Cụm/Đội."""
+    from backend.services.codinh.reports.tk_charts import get_tk_charts_data
+    try:
+        return get_tk_charts_data(
+            db=db,
+            start_date=start_date,
+            end_date=end_date,
+            cluster_id=cluster_id,
+            team_id=team_id,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lỗi lấy dữ liệu biểu đồ TK & Nghiệm thu: {str(e)}")
+
+
 @router.get("/drilldown")
 def get_drilldown_tasks(
     report: Optional[str] = Query(None),

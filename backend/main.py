@@ -605,7 +605,7 @@ if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
             clean_slug = clean_slug[2:].strip("/")
 
         RESERVED_PATHS = {
-            "thuhoithietbi", "tonghopthietbi", "tonkho", "dieuhanhcodinh", "admincodinh", "codinh", "admin", "search",
+            "thuhoithietbi", "tonghopthietbi", "tonkho", "bieudocodinh", "dieuhanhcodinh", "admincodinh", "codinh", "admin", "search",
             "khac", "kpi", "autodidong", "dashboard", "docs", "openapi.json", "favicon.ico"
         }
         if (

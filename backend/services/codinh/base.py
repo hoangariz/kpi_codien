@@ -228,7 +228,13 @@ class BaseReport:
             available = [datetime.utcnow().strftime("%Y-%m")]
         return available
 
-    def compute_stats(self, db: Session, target_month: Optional[str] = None) -> Dict[str, Any]:
+    def compute_stats(
+        self,
+        db: Session,
+        target_month: Optional[str] = None,
+        target_date: Optional[str] = None,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
         wo_ver = get_wo_version()
         cab_ver = get_cabinet_version()
         org_ver = get_org_version()
