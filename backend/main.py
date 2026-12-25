@@ -27,7 +27,7 @@ import backend.models
 # Create database tables automatically (including report_categories)
 Base.metadata.create_all(bind=engine)
 
-MIGRATION_VERSION = "2026_12_14_v1"
+MIGRATION_VERSION = "2026_12_25_v1"
 
 
 def auto_migrate_db():
@@ -79,6 +79,12 @@ def auto_migrate_db():
             "ALTER TABLE report_sub_categories ADD COLUMN dashboard_view VARCHAR(50)",
             "ALTER TABLE report_sub_categories ADD COLUMN is_priority BOOLEAN",
             "ALTER TABLE fixed_wo_reports ADD COLUMN icon VARCHAR(100)",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN tong_hen1 FLOAT",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN ngay_tao_chuan DATETIME",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN last_delay_note TEXT",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN last_delay_reason TEXT",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN is_huy_delay INTEGER DEFAULT 0",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN is_cskh_excel INTEGER DEFAULT 0",
         ]:
             try:
                 conn.execute(text(col_def))
@@ -96,7 +102,36 @@ def auto_migrate_db():
                     OR lower(coalesce(loai_yeu_cau, '')) LIKE '%cskh%tammi%'
                 )
             """))
+            conn.execute(text("""
+                UPDATE qlctkt_tasks SET is_cskh_excel = 1
+                WHERE is_cskh_excel = 0 AND (
+                    is_cskh_2022 = 1
+                    OR lower(trim(coalesce(cmtasktypename, ''))) IN (
+                        'cskh_2022', 'cskh_mesh_2026', 'cskh_tanggia_2026',
+                        'cskh_ont_aon_2026', 'cskh_cto_2026', 'ng_mesheco13_01', 'cskh_tammi'
+                    )
+                )
+            """))
             conn.commit()
+        except Exception:
+            pass
+
+        try:
+            from backend.database import SessionLocal
+            from backend.models.task_qlctkt import TaskQlctkt
+            from backend.services.codinh.importer_qlctkt import normalize_ngay_tao_chuan
+            db_mig = SessionLocal()
+            try:
+                rows_missing = db_mig.query(TaskQlctkt).filter(
+                    TaskQlctkt.ngay_tao_chuan.is_(None),
+                    TaskQlctkt.ngay_tao.isnot(None)
+                ).all()
+                if rows_missing:
+                    for t in rows_missing:
+                        t.ngay_tao_chuan = normalize_ngay_tao_chuan(t.ngay_tao)
+                    db_mig.commit()
+            finally:
+                db_mig.close()
         except Exception:
             pass
 

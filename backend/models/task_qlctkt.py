@@ -23,9 +23,13 @@ class TaskQlctkt(Base):
     ngay_cap_nhat = Column(DateTime, nullable=True)
     ngay_ket_thuc_thuc_te = Column(DateTime, nullable=True, index=True)
     so_gio_ton = Column(Float, nullable=True)
+    tong_hen1 = Column(Float, nullable=True)
+    ngay_tao_chuan = Column(DateTime, nullable=True)
     ghi_chu_dau_moi = Column(Text, nullable=True)
     ly_do_tich_huy = Column(Text, nullable=True)
     ngay_tich_huy = Column(String(100), nullable=True)
+    last_delay_note = Column(Text, nullable=True)
+    last_delay_reason = Column(Text, nullable=True)
     tich_hen = Column(String(255), nullable=True)
     trang_thai_gpon = Column(String(255), nullable=True)
     import_id = Column(Integer, nullable=True, index=True)
@@ -33,10 +37,12 @@ class TaskQlctkt(Base):
 
     # Precomputed flags at import time
     is_huy = Column(Boolean, default=False, nullable=False, index=True)
+    is_huy_delay = Column(Boolean, default=False, nullable=False)
     is_duong_day_moi = Column(Boolean, default=False, nullable=False)
     is_tich_hen_ok = Column(Boolean, default=False, nullable=False)
     cmtasktypename = Column(String(255), nullable=True)
     is_cskh_2022 = Column(Boolean, default=False, nullable=False, index=True)
+    is_cskh_excel = Column(Boolean, default=False, nullable=False)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

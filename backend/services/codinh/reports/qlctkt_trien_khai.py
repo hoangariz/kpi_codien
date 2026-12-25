@@ -79,6 +79,36 @@ def _bump_qlctkt_entry(target: Dict[str, Any], source: Dict[str, Any]):
         target[k] += source.get(k, 0)
 
 
+def _build_qua_han_condition(now_str: str, cond_ton):
+    """Điều kiện Quá hạn 24h theo Excel (sheet Tinh cột AD):
+    - Thuộc tập tồn (cond_ton)
+    - CK=0: không hủy theo LAST DELAY NOTE/REASON (is_huy_delay == False)
+    - CL=0: không thuộc 7 mã CSKH chủ động Excel (is_cskh_excel == False)
+    - CF=0: chưa tích hẹn OK (is_tich_hen_ok == False)
+    - BK="": TONG HEN1 rỗng (tong_hen1 IS NULL)
+    - CE>24: ROUND((now - ngay_tao_chuan) * 24, 0) > 24
+    """
+    ngay_tao_chuan_expr = func.coalesce(TaskQlctkt.ngay_tao_chuan, TaskQlctkt.ngay_tao)
+    if is_sqlite:
+        ce_hours_expr = (func.julianday(now_str) - func.julianday(ngay_tao_chuan_expr)) * 24.0
+    else:
+        ce_hours_expr = func.timestampdiff(
+            text("SECOND"),
+            ngay_tao_chuan_expr,
+            func.str_to_date(now_str, "%Y-%m-%d %H:%i:%s"),
+        ) / 3600.0
+
+    return and_(
+        cond_ton,
+        TaskQlctkt.is_huy_delay == False,
+        TaskQlctkt.is_cskh_excel == False,
+        TaskQlctkt.is_tich_hen_ok == False,
+        TaskQlctkt.tong_hen1.is_(None),
+        ngay_tao_chuan_expr.isnot(None),
+        func.round(ce_hours_expr, 0) > 24,
+    )
+
+
 def _calc_nsld(entry: Dict[str, Any]):
     so_nv = entry.get("so_nv", 0)
     nghiem_thu_n = entry.get("nghiem_thu_n", 0)
@@ -219,6 +249,8 @@ class QlctktTrienKhaiReport(BaseReport):
             date_kt_tt_expr = func.date_format(TaskQlctkt.ngay_ket_thuc_thuc_te, "%Y-%m-%d")
             month_kt_tt_expr = func.date_format(TaskQlctkt.ngay_ket_thuc_thuc_te, "%Y-%m")
 
+        cond_qua_han = _build_qua_han_condition(now_str, cond_ton)
+
         query = db.query(
             TaskQlctkt.nv_key,
             func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Cập nhật hồ sơ", "cập nhật hồ sơ"]), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("cap_nhat_ho_so"),
@@ -238,7 +270,7 @@ class QlctktTrienKhaiReport(BaseReport):
             func.sum(case((and_(cond_ton, age_hours_expr >= 72.0), 1), else_=0)).label("ton_gt3"),
             func.sum(case((and_(cond_ton, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth"), 1), else_=0)).label("ton_vtci_ftth"),
             func.sum(case((cond_ton, 1), else_=0)).label("tong_ton"),
-            func.sum(case((and_(cond_ton, TaskQlctkt.so_gio_ton.isnot(None), TaskQlctkt.so_gio_ton > 0), 1), else_=0)).label("qua_han"),
+            func.sum(case((cond_qua_han, 1), else_=0)).label("qua_han"),
             func.sum(case((and_(TaskQlctkt.is_huy == True, ~func.trim(func.coalesce(TaskQlctkt.tien_do, "")).in_(["Kết thúc", "kết thúc"]), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("huy"),
         ).filter(TaskQlctkt.is_cskh_2022 == False).group_by(TaskQlctkt.nv_key)
 
@@ -530,7 +562,7 @@ class QlctktTrienKhaiReport(BaseReport):
         elif m_low in ("tong_ton", "ton", "total"):
             q = q.filter(cond_ton)
         elif m_low == "qua_han":
-            q = q.filter(cond_ton, TaskQlctkt.so_gio_ton.isnot(None), TaskQlctkt.so_gio_ton > 0)
+            q = q.filter(_build_qua_han_condition(now_str, cond_ton))
         elif m_low == "huy":
             q = q.filter(TaskQlctkt.is_huy == True, ~func.trim(func.coalesce(TaskQlctkt.tien_do, "")).in_(["Kết thúc", "kết thúc"]))
 

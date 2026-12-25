@@ -19,6 +19,48 @@ from backend.services.codinh.org import get_org_lookup, bump_org_version, ensure
 
 _qlctkt_version: int = 1
 
+CSKH_EXCEL_TYPES = {
+    "cskh_2022",
+    "cskh_mesh_2026",
+    "cskh_tanggia_2026",
+    "cskh_ont_aon_2026",
+    "cskh_cto_2026",
+    "ng_mesheco13_01",
+    "cskh_tammi",
+}
+
+
+def normalize_ngay_tao_chuan(dt: Optional[datetime]) -> Optional[datetime]:
+    """Chuẩn hóa thời gian tạo về khung 08:00-20:00 giống cột CD trong Excel TKM Tồn."""
+    if dt is None:
+        return None
+    hms = (dt.hour, dt.minute, dt.second)
+    if hms > (20, 0, 0):
+        return dt.replace(hour=8, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    if hms < (8, 0, 0):
+        return dt.replace(hour=8, minute=0, second=0, microsecond=0)
+    return dt
+
+
+def compute_is_huy_delay(delay_note: Optional[str], delay_reason: Optional[str]) -> bool:
+    """Kiểm tra từ khóa Hủy trong LAST DELAY NOTE (BW) & LAST DELAY REASON (BX) theo công thức CI của Excel."""
+    note_nfc = unicodedata.normalize("NFC", str(delay_note or "")).lower()
+    reason_nfc = unicodedata.normalize("NFC", str(delay_reason or "")).lower()
+    if any(
+        kw in note_nfc
+        for kw in (
+            "hủy",
+            "huy",
+            "hạ tầng không đáp ứng",
+            "không đồng ý triển khai",
+            "nhập sai hợp đồng",
+        )
+    ):
+        return True
+    if "hủy" in reason_nfc or "huy" in reason_nfc:
+        return True
+    return False
+
 
 def bump_qlctkt_version():
     global _qlctkt_version
@@ -169,6 +211,9 @@ def import_qlctkt_from_excel(
         "ngay_ket_thuc_thuc_te",
     )
     col_so_gio_ton = find_col("số giờ tồn", "giờ tồn", "so_gio_ton")
+    col_tong_hen1 = find_col("tong hen1", "tong_hen1")
+    col_last_delay_note = find_col("last delay note", "last_delay_note")
+    col_last_delay_reason = find_col("last delay reason", "last_delay_reason")
     col_ghi_chu = find_col("ghi chú đầu mối", "ghi_chu_dau_moi", "ghi chú")
     col_tich_hen = find_col("tích hẹn", "tich_hen")
     col_trang_thai_gpon = find_col("trạng thái đường dây gpon", "trạng thái đường dây", "đường dây gpon", "trang_thai_gpon")
@@ -267,6 +312,26 @@ def import_qlctkt_from_excel(
             except Exception:
                 so_gio_ton_val = None
 
+        # Float tong_hen1 (giá trị TONG HEN1; rỗng -> None, có dữ liệu kể cả 0 -> float)
+        tong_hen1_val = None
+        if col_tong_hen1 and pd.notna(row[col_tong_hen1]):
+            s_th1 = str(row[col_tong_hen1]).strip()
+            if s_th1 and s_th1.lower() not in ("nan", "none", "null", "nat"):
+                try:
+                    tong_hen1_val = round(float(s_th1), 4)
+                except Exception:
+                    # Nếu ô không rỗng nhưng không parse được float, vẫn đánh dấu khác None giống Excel BK2<>""
+                    tong_hen1_val = 0.0
+
+        raw_delay_note = str(row[col_last_delay_note]).strip() if col_last_delay_note and pd.notna(row[col_last_delay_note]) else ""
+        if raw_delay_note.lower() in ("nan", "none", "null", "nat"):
+            raw_delay_note = ""
+        raw_delay_reason = str(row[col_last_delay_reason]).strip() if col_last_delay_reason and pd.notna(row[col_last_delay_reason]) else ""
+        if raw_delay_reason.lower() in ("nan", "none", "null", "nat"):
+            raw_delay_reason = ""
+        is_huy_delay = compute_is_huy_delay(raw_delay_note, raw_delay_reason)
+        ngay_tao_chuan_dt = normalize_ngay_tao_chuan(dt_tao)
+
         raw_nv = str(row[col_nv_th]).strip() if col_nv_th and pd.notna(row[col_nv_th]) else ""
         nv_key = normalize_key(raw_nv)
 
@@ -334,6 +399,10 @@ def import_qlctkt_from_excel(
             or ("cskh" in norm_loai_yc and ("2022" in norm_loai_yc or "tammi" in norm_loai_yc))
             or norm_loai_yc in ("cskh_2022", "cskh_tammi")
         )
+        is_cskh_excel = bool(
+            is_cskh_2022
+            or raw_cmtask.strip().lower() in CSKH_EXCEL_TYPES
+        )
 
         task_dict = {
             "task_id": tid_str,
@@ -348,23 +417,29 @@ def import_qlctkt_from_excel(
             "tram": str(row[col_tram]).strip() if col_tram and pd.notna(row[col_tram]) else None,
             "tien_do": standard_tien_do,
             "ngay_tao": dt_tao,
+            "ngay_tao_chuan": ngay_tao_chuan_dt,
             "ngay_giao": dt_giao,
             "ngay_ket_thuc_du_kien": dt_kt_dk,
             "ngay_cap_nhat": dt_cn,
             "ngay_ket_thuc_thuc_te": dt_kt_tt,
             "so_gio_ton": so_gio_ton_val,
+            "tong_hen1": tong_hen1_val,
             "ghi_chu_dau_moi": raw_ghi_chu if raw_ghi_chu else None,
             "ly_do_tich_huy": raw_ly_do_huy if raw_ly_do_huy else None,
             "ngay_tich_huy": raw_ngay_tich_huy if raw_ngay_tich_huy else None,
+            "last_delay_note": raw_delay_note if raw_delay_note else None,
+            "last_delay_reason": raw_delay_reason if raw_delay_reason else None,
             "tich_hen": raw_tich_hen if raw_tich_hen else None,
             "trang_thai_gpon": raw_gpon if raw_gpon else None,
             "cmtasktypename": raw_cmtask if raw_cmtask else None,
             "import_id": import_id,
             "import_filename": filename,
             "is_huy": is_huy,
+            "is_huy_delay": is_huy_delay,
             "is_duong_day_moi": is_duong_day_moi,
             "is_tich_hen_ok": is_tich_hen_ok,
             "is_cskh_2022": is_cskh_2022,
+            "is_cskh_excel": is_cskh_excel,
             "created_at": datetime.utcnow(),
         }
         task_objects.append(task_dict)

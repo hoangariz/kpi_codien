@@ -384,7 +384,7 @@ export function buildQlctktColumns(selectedDate) {
         color: 'var(--danger-dark)',
         fontWeight: 800,
       },
-      tooltip: 'Tồn và số giờ tồn > 0',
+      tooltip: 'Quá hạn >24h theo Excel (chưa tích hẹn OK, TONG HEN1 rỗng, không hủy/CSKH, tính từ giờ tạo chuẩn hóa 08h-20h)',
     },
     {
       key: 'huy',
