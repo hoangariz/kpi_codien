@@ -43,6 +43,9 @@ class TaskQlctkt(Base):
     cmtasktypename = Column(String(255), nullable=True)
     is_cskh_2022 = Column(Boolean, default=False, nullable=False, index=True)
     is_cskh_excel = Column(Boolean, default=False, nullable=False)
+    goi_cuoc = Column(String(255), nullable=True)
+    muc_do_uu_tien = Column(String(50), nullable=True)
+    thoi_gian_phan_hoi_tich_hen = Column(DateTime, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

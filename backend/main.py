@@ -85,6 +85,9 @@ def auto_migrate_db():
             "ALTER TABLE qlctkt_tasks ADD COLUMN last_delay_reason TEXT",
             "ALTER TABLE qlctkt_tasks ADD COLUMN is_huy_delay INTEGER DEFAULT 0",
             "ALTER TABLE qlctkt_tasks ADD COLUMN is_cskh_excel INTEGER DEFAULT 0",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN goi_cuoc VARCHAR(255)",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN muc_do_uu_tien VARCHAR(50)",
+            "ALTER TABLE qlctkt_tasks ADD COLUMN thoi_gian_phan_hoi_tich_hen DATETIME",
         ]:
             try:
                 conn.execute(text(col_def))

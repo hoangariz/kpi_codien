@@ -29,6 +29,77 @@ CSKH_EXCEL_TYPES = {
     "cskh_tammi",
 }
 
+NHOM_1_PACKAGE_CODES = {
+    "f1000plus",
+    "f120",
+    "f500cam",
+    "giga1",
+    "giga1_h",
+    "giga2",
+    "giga2_h",
+    "giga3",
+    "giga3_h",
+    "giga4",
+    "giga4_h",
+    "giga6",
+    "giga8",
+    "gigapro1",
+    "mesh2h",
+    "mesh2t",
+    "mesh3h",
+    "mesh3t",
+    "mesh5h",
+    "mesh5t",
+    "mesh9t",
+    "meshcb6_t",
+    "meshplus10",
+    "meshplus2",
+    "meshplus3",
+    "meshplus4",
+    "meshplus5",
+    "meshplus6",
+    "meshplus7",
+    "meshplus9",
+    "meshpro1",
+    "meshpro1000",
+    "meshpro2",
+    "meshpro300",
+    "meshpro600",
+    "meshvip11",
+    "meshvip12",
+    "meshvip2",
+    "meshvip3",
+    "meshvip5",
+    "meshvip9",
+    "meshvt01_da",
+    "meshvt02_da",
+    "meshvt03_da",
+    "meshvt2_h",
+    "meshvt2_t",
+    "meshvt3_h",
+    "meshvt3_t",
+    "meshvt3h_hcc",
+    "pro1",
+    "pro1000",
+    "pro2",
+    "pro600",
+    "vip500",
+    "vip600",
+}
+
+
+def classify_goi_cuoc(goi_cuoc: Optional[str]) -> str:
+    """Phân loại gói cước thành Nhóm 1 hoặc Nhóm 2 theo bảng mapping."""
+    if not goi_cuoc:
+        return "Nhóm 2"
+    s = str(goi_cuoc).strip().lower()
+    if not s or s in ("nan", "none", "null"):
+        return "Nhóm 2"
+    code_part = s.split(" - ")[0].strip()
+    if s in NHOM_1_PACKAGE_CODES or code_part in NHOM_1_PACKAGE_CODES:
+        return "Nhóm 1"
+    return "Nhóm 2"
+
 
 def normalize_ngay_tao_chuan(dt: Optional[datetime]) -> Optional[datetime]:
     """Chuẩn hóa thời gian tạo về khung 08:00-20:00 giống cột CD trong Excel TKM Tồn."""
@@ -219,6 +290,8 @@ def import_qlctkt_from_excel(
     col_trang_thai_gpon = find_col("trạng thái đường dây gpon", "trạng thái đường dây", "đường dây gpon", "trang_thai_gpon")
     col_cmtask = find_col("cmtasktypename", "cmtasktype", "cm_task_type_name", "cm_task_type", "cmtask", "cm_task", "loại task", "loai task")
     col_ngay_tich_huy = find_col("ngày tích hủy", "ngay tich huy", "thời gian tích hủy", "thoi gian tich huy", "ngay_tich_huy")
+    col_goi_cuoc = find_col("gói cước", "goi cuoc", "goi_cuoc")
+    col_tg_phan_hoi_tich_hen = find_col("thời gian phản hồi tích hẹn", "thoi gian phan hoi tich hen", "thoi_gian_phan_hoi_tich_hen")
 
     # Identify all columns related to cancellation reason & checkbox
     cancel_cols = []
@@ -404,6 +477,15 @@ def import_qlctkt_from_excel(
             or raw_cmtask.strip().lower() in CSKH_EXCEL_TYPES
         )
 
+        raw_goi_cuoc = str(row[col_goi_cuoc]).strip() if col_goi_cuoc and pd.notna(row[col_goi_cuoc]) else ""
+        if raw_goi_cuoc.lower() in ("nan", "none", "null", "nat"):
+            raw_goi_cuoc = ""
+        muc_do_uu_tien_val = classify_goi_cuoc(raw_goi_cuoc)
+
+        dt_phan_hoi_tich_hen = None
+        if col_tg_phan_hoi_tich_hen and pd.notna(row[col_tg_phan_hoi_tich_hen]):
+            dt_phan_hoi_tich_hen = parse_qlctkt_datetime(row[col_tg_phan_hoi_tich_hen])
+
         task_dict = {
             "task_id": tid_str,
             "loai_yeu_cau": str(row[col_loai_yc]).strip() if col_loai_yc and pd.notna(row[col_loai_yc]) else None,
@@ -440,6 +522,9 @@ def import_qlctkt_from_excel(
             "is_tich_hen_ok": is_tich_hen_ok,
             "is_cskh_2022": is_cskh_2022,
             "is_cskh_excel": is_cskh_excel,
+            "goi_cuoc": raw_goi_cuoc if raw_goi_cuoc else None,
+            "muc_do_uu_tien": muc_do_uu_tien_val,
+            "thoi_gian_phan_hoi_tich_hen": dt_phan_hoi_tich_hen,
             "created_at": datetime.utcnow(),
         }
         task_objects.append(task_dict)

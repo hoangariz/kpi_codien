@@ -349,6 +349,23 @@ export function buildQlctktColumns(selectedDate) {
       tooltip: 'Tồn việc có Địa chỉ lắp đặt chứa VTC, Loại yêu cầu = Triển khai và Dịch vụ = FTTH',
     },
     {
+      key: 'ton_nhom_1',
+      label: 'Nhóm 1',
+      align: 'right',
+      width: '48px',
+      drilldownMetric: 'ton_nhom_1',
+      sortable: true,
+      headerStyle: {
+        ...baseThStyle,
+        width: '48px',
+        minWidth: '44px',
+        maxWidth: '52px',
+        background: 'rgba(245, 158, 11, 0.14)',
+        color: 'var(--warning-dark)',
+      },
+      tooltip: 'Tổng việc tồn thuộc Nhóm 1 (phân loại theo Gói cước)',
+    },
+    {
       key: 'tong_ton',
       label: 'Tổng tồn',
       align: 'right',
@@ -368,8 +385,46 @@ export function buildQlctktColumns(selectedDate) {
       tooltip: 'Tổng việc tồn (= Đường dây + LĐTB = <1d + <2d + <3d + >3d)',
     },
     {
+      key: 'qua_han_block_3h',
+      label: 'Block 3h',
+      align: 'right',
+      width: '48px',
+      variant: 'danger',
+      drilldownMetric: 'qua_han_block_3h',
+      sortable: true,
+      headerStyle: {
+        ...baseThStyle,
+        width: '48px',
+        minWidth: '44px',
+        maxWidth: '52px',
+        background: 'rgba(239, 68, 68, 0.10)',
+        color: 'var(--danger-dark)',
+        fontWeight: 700,
+      },
+      tooltip: 'Quá hạn Block 3h (Nhóm 1 không hẹn/có hẹn hoặc Nhóm 2 có hẹn >=3h: 3-6h = 1 block, 6-9h = 2 block; giảm trừ giờ nghỉ Nhóm 1)',
+    },
+    {
+      key: 'qua_han_block_12h',
+      label: 'Block 12h',
+      align: 'right',
+      width: '48px',
+      variant: 'danger',
+      drilldownMetric: 'qua_han_block_12h',
+      sortable: true,
+      headerStyle: {
+        ...baseThStyle,
+        width: '48px',
+        minWidth: '44px',
+        maxWidth: '52px',
+        background: 'rgba(239, 68, 68, 0.10)',
+        color: 'var(--danger-dark)',
+        fontWeight: 700,
+      },
+      tooltip: 'Quá hạn Block 12h (Nhóm 2 không hẹn >=36h: 36-48h = 1 block, >=48h = 2+ block)',
+    },
+    {
       key: 'qua_han',
-      label: 'Quá hạn',
+      label: 'Tổng',
       align: 'right',
       width: '48px',
       variant: 'danger',
@@ -427,30 +482,50 @@ export default function QlctktTrienKhaiReport({
   }, [activeDate]);
 
   const groupedColumnsConfig = useMemo(() => {
-    return {
-      groupName: 'Tồn triển khai',
-      groupColumns: [
-        'ton_duong_day',
-        'ton_duong_day_th',
-        'ton_ldtb',
-        'ton_ldtb_th',
-        // 'ton_lt1',
-        // 'ton_lt2',
-        // 'ton_lt3',
-        // 'ton_gt3',
-        'ton_vtci_ftth',
-        'tong_ton',
-      ],
-      groupStyle: {
-        background: 'rgba(245, 158, 11, 0.15)',
-        color: 'var(--warning-dark)',
-        fontWeight: 800,
-        textAlign: 'center',
-        fontSize: '0.70rem',
-        padding: '3px 4px',
-        lineHeight: '1.2',
+    return [
+      {
+        groupName: 'Tồn triển khai',
+        groupColumns: [
+          'ton_duong_day',
+          'ton_duong_day_th',
+          'ton_ldtb',
+          'ton_ldtb_th',
+          // 'ton_lt1',
+          // 'ton_lt2',
+          // 'ton_lt3',
+          // 'ton_gt3',
+          'ton_vtci_ftth',
+          'ton_nhom_1',
+          'tong_ton',
+        ],
+        groupStyle: {
+          background: 'rgba(245, 158, 11, 0.15)',
+          color: 'var(--warning-dark)',
+          fontWeight: 800,
+          textAlign: 'center',
+          fontSize: '0.70rem',
+          padding: '3px 4px',
+          lineHeight: '1.2',
+        },
       },
-    };
+      {
+        groupName: 'Quá hạn',
+        groupColumns: [
+          'qua_han_block_3h',
+          'qua_han_block_12h',
+          'qua_han',
+        ],
+        groupStyle: {
+          background: 'rgba(239, 68, 68, 0.15)',
+          color: 'var(--danger-dark)',
+          fontWeight: 800,
+          textAlign: 'center',
+          fontSize: '0.70rem',
+          padding: '3px 4px',
+          lineHeight: '1.2',
+        },
+      },
+    ];
   }, []);
 
   // Helper to shift calendar day in pure local date math (immune to UTC shifts)

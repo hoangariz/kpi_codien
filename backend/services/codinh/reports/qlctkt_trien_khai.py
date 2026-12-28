@@ -1,3 +1,4 @@
+import math
 import threading
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
@@ -16,6 +17,25 @@ from backend.services.codinh.normalize import normalize_key
 
 _stats_cache: Dict[str, Any] = {}
 _cache_lock = threading.Lock()
+_extra_cols_checked = False
+
+
+def _ensure_qlctkt_extra_columns(db: Session):
+    """Đảm bảo 3 cột mới (goi_cuoc, muc_do_uu_tien, thoi_gian_phan_hoi_tich_hen) tồn tại."""
+    global _extra_cols_checked
+    if _extra_cols_checked:
+        return
+    for stmt in (
+        "ALTER TABLE qlctkt_tasks ADD COLUMN goi_cuoc VARCHAR(255)",
+        "ALTER TABLE qlctkt_tasks ADD COLUMN muc_do_uu_tien VARCHAR(50)",
+        "ALTER TABLE qlctkt_tasks ADD COLUMN thoi_gian_phan_hoi_tich_hen DATETIME",
+    ):
+        try:
+            db.execute(text(stmt))
+            db.commit()
+        except Exception:
+            db.rollback()
+    _extra_cols_checked = True
 
 
 def clear_qlctkt_stats_cache():
@@ -45,7 +65,10 @@ def _init_qlctkt_entry(key_name: str, extra: Optional[Dict[str, Any]] = None) ->
         "ton_lt3": 0,
         "ton_gt3": 0,
         "ton_vtci_ftth": 0,
+        "ton_nhom_1": 0,
         "tong_ton": 0,
+        "qua_han_block_3h": 0,
+        "qua_han_block_12h": 0,
         "qua_han": 0,
         "huy": 0,
     }
@@ -72,7 +95,10 @@ def _bump_qlctkt_entry(target: Dict[str, Any], source: Dict[str, Any]):
         "ton_lt3",
         "ton_gt3",
         "ton_vtci_ftth",
+        "ton_nhom_1",
         "tong_ton",
+        "qua_han_block_3h",
+        "qua_han_block_12h",
         "qua_han",
         "huy",
     ):
@@ -107,6 +133,70 @@ def _build_qua_han_condition(now_str: str, cond_ton):
         ngay_tao_chuan_expr.isnot(None),
         func.round(ce_hours_expr, 0) > 24,
     )
+
+
+def _compute_tkm_ton_hours_and_blocks(task: Any, now: datetime):
+    """Tính TG tồn (CK) và số Block quá hạn 3h / 12h theo công thức sheet Ton TKM & Tổng Tồn.
+    Caller cần lọc trước điều kiện tồn và is_cskh_excel == False.
+    Trả về tuple (ck_hours, block_3h, block_12h).
+    """
+    start_dt = task.ngay_tao
+    if start_dt is None:
+        return 0.0, 0, 0
+
+    is_nhom_1 = (task.muc_do_uu_tien == "Nhóm 1")
+    is_hen = bool(task.is_tich_hen_ok)
+
+    ref_dt = task.thoi_gian_phan_hoi_tich_hen if (is_hen and task.thoi_gian_phan_hoi_tich_hen is not None) else start_dt
+    cj_hours = (now - ref_dt).total_seconds() / 3600.0
+
+    if is_nhom_1:
+        cm = start_dt.time()
+        cn = now.time()
+        cm_h = cm.hour + cm.minute / 60.0 + cm.second / 3600.0
+        cn_h = cn.hour + cn.minute / 60.0 + cn.second / 3600.0
+        end_of_day_h = 23.0 + 59.0 / 60.0 + 59.0 / 3600.0
+        is_next_day = now.date() > start_dt.date()
+
+        co = 0.0
+        if cm_h > 13.0 or cm_h < 12.0:
+            if 12.0 < cn_h < 13.0:
+                co = cn_h - 12.0
+            elif cn_h > 13.0:
+                co = 1.0
+
+        cp = (13.0 - cm_h) if (12.0 < cm_h < 13.0 and cn_h > 13.0) else 0.0
+
+        cq = 0.0
+        if not is_next_day:
+            if 0.0 <= cm_h <= 8.0:
+                cq = 8.0 - cm_h
+            elif cm_h < end_of_day_h and 20.0 < cn_h < end_of_day_h:
+                cq = cn_h - 20.0
+
+        cr = 0.0
+        if is_next_day:
+            if 0.0 < cm_h < 8.0:
+                cr = 8.0 - cm_h
+            elif 8.0 < cm_h <= 20.0:
+                cr = 12.0
+            elif 20.0 < cm_h < end_of_day_h:
+                cr = (end_of_day_h - cm_h) + 8.0
+
+        ck_hours = cj_hours - (co + cp + cq + cr)
+    else:
+        ck_hours = cj_hours
+
+    block_3h = 0
+    block_12h = 0
+    if is_nhom_1 or is_hen:
+        if ck_hours >= 3.0:
+            block_3h = math.floor(ck_hours / 3.0)
+    else:
+        if ck_hours >= 36.0:
+            block_12h = math.floor((ck_hours - 24.0) / 12.0)
+
+    return ck_hours, block_3h, block_12h
 
 
 def _calc_nsld(entry: Dict[str, Any]):
@@ -191,6 +281,7 @@ class QlctktTrienKhaiReport(BaseReport):
         bypass_cache: bool = False,
         **kwargs: Any,
     ) -> Dict[str, Any]:
+        _ensure_qlctkt_extra_columns(db)
         qlctkt_ver = get_qlctkt_version()
         org_ver = get_org_version()
 
@@ -269,12 +360,33 @@ class QlctktTrienKhaiReport(BaseReport):
             func.sum(case((and_(cond_ton, age_hours_expr >= 48.0, age_hours_expr < 72.0), 1), else_=0)).label("ton_lt3"),
             func.sum(case((and_(cond_ton, age_hours_expr >= 72.0), 1), else_=0)).label("ton_gt3"),
             func.sum(case((and_(cond_ton, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth"), 1), else_=0)).label("ton_vtci_ftth"),
+            func.sum(case((and_(cond_ton, TaskQlctkt.muc_do_uu_tien == "Nhóm 1"), 1), else_=0)).label("ton_nhom_1"),
             func.sum(case((cond_ton, 1), else_=0)).label("tong_ton"),
             func.sum(case((cond_qua_han, 1), else_=0)).label("qua_han"),
             func.sum(case((and_(TaskQlctkt.is_huy == True, ~func.trim(func.coalesce(TaskQlctkt.tien_do, "")).in_(["Kết thúc", "kết thúc"]), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("huy"),
         ).filter(TaskQlctkt.is_cskh_2022 == False).group_by(TaskQlctkt.nv_key)
 
         agg_rows = query.all()
+
+        # Tính Block 3h & Block 12h theo công thức Excel trên tập tồn (loại trừ is_cskh_excel)
+        block_counts_by_nv: Dict[Any, Dict[str, int]] = defaultdict(lambda: {"block_3h": 0, "block_12h": 0})
+        ton_block_rows = (
+            db.query(
+                TaskQlctkt.nv_key,
+                TaskQlctkt.muc_do_uu_tien,
+                TaskQlctkt.is_tich_hen_ok,
+                TaskQlctkt.ngay_tao,
+                TaskQlctkt.thoi_gian_phan_hoi_tich_hen,
+            )
+            .filter(cond_ton, TaskQlctkt.is_cskh_excel == False)
+            .all()
+        )
+        for tr in ton_block_rows:
+            _, b3, b12 = _compute_tkm_ton_hours_and_blocks(tr, now)
+            if b3 > 0:
+                block_counts_by_nv[tr.nv_key]["block_3h"] += 1
+            if b12 > 0:
+                block_counts_by_nv[tr.nv_key]["block_12h"] += 1
 
         # 2. Org lookup
         org = get_org_lookup(db)
@@ -370,6 +482,7 @@ class QlctktTrienKhaiReport(BaseReport):
 
         for r in agg_rows:
             nv_key = r[0]
+            b_info = block_counts_by_nv.get(nv_key, {"block_3h": 0, "block_12h": 0})
             metrics = {
                 "cap_nhat_ho_so": int(r[1] or 0),
                 "nghiem_thu_n": int(r[2] or 0),
@@ -387,9 +500,12 @@ class QlctktTrienKhaiReport(BaseReport):
                 "ton_lt3": int(r[14] or 0),
                 "ton_gt3": int(r[15] or 0),
                 "ton_vtci_ftth": int(r[16] or 0),
-                "tong_ton": int(r[17] or 0),
-                "qua_han": int(r[18] or 0),
-                "huy": int(r[19] or 0),
+                "ton_nhom_1": int(r[17] or 0),
+                "tong_ton": int(r[18] or 0),
+                "qua_han_block_3h": b_info["block_3h"],
+                "qua_han_block_12h": b_info["block_12h"],
+                "qua_han": int(r[19] or 0),
+                "huy": int(r[20] or 0),
             }
 
             _bump_qlctkt_entry(summary, metrics)
@@ -495,6 +611,7 @@ class QlctktTrienKhaiReport(BaseReport):
         now_override: Optional[datetime] = None,
         **kwargs: Any,
     ) -> Dict[str, Any]:
+        _ensure_qlctkt_extra_columns(db)
         tz_vn = ZoneInfo("Asia/Ho_Chi_Minh")
         if now_override:
             now = now_override
@@ -559,6 +676,10 @@ class QlctktTrienKhaiReport(BaseReport):
             q = q.filter(cond_ton, age_hours_expr >= 72.0)
         elif m_low == "ton_vtci_ftth":
             q = q.filter(cond_ton, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth")
+        elif m_low == "ton_nhom_1":
+            q = q.filter(cond_ton, TaskQlctkt.muc_do_uu_tien == "Nhóm 1")
+        elif m_low in ("qua_han_block_3h", "qua_han_block_12h"):
+            q = q.filter(cond_ton, TaskQlctkt.is_cskh_excel == False)
         elif m_low in ("tong_ton", "ton", "total"):
             q = q.filter(cond_ton)
         elif m_low == "qua_han":
@@ -602,8 +723,6 @@ class QlctktTrienKhaiReport(BaseReport):
                 func.lower(TaskQlctkt.cmtasktypename).like(s),
             ))
 
-        total_count = q.count()
-
         # 4. Sort
         sort_col = getattr(TaskQlctkt, sort_by or "ngay_tao", TaskQlctkt.ngay_tao)
         if (sort_order or "desc").lower() == "asc":
@@ -611,15 +730,34 @@ class QlctktTrienKhaiReport(BaseReport):
         else:
             q = q.order_by(sort_col.desc())
 
-        # 5. Pagination
+        # 5. Pagination (special Python-filtered path for qua_han_block_3h / qua_han_block_12h)
         if page < 1:
             page = 1
         limit = min(page_size, 50000)
         offset = (page - 1) * limit
-        tasks = q.offset(offset).limit(limit).all()
+
+        task_block_map: Dict[str, Dict[str, Any]] = {}
+        if m_low in ("qua_han_block_3h", "qua_han_block_12h"):
+            all_candidates = q.all()
+            filtered_tasks = []
+            for t in all_candidates:
+                ck_h, b3, b12 = _compute_tkm_ton_hours_and_blocks(t, now)
+                blk = b3 if m_low == "qua_han_block_3h" else b12
+                if blk > 0:
+                    filtered_tasks.append(t)
+                    task_block_map[t.task_id] = {
+                        "block_qua_han": blk,
+                        "tg_ton_tinh": round(ck_h, 2),
+                    }
+            total_count = len(filtered_tasks)
+            tasks = filtered_tasks[offset:offset + limit]
+        else:
+            total_count = q.count()
+            tasks = q.offset(offset).limit(limit).all()
 
         items = []
         for t in tasks:
+            b_meta = task_block_map.get(t.task_id)
             items.append({
                 "task_id": t.task_id,
                 "loai_yeu_cau": t.loai_yeu_cau,
@@ -639,9 +777,13 @@ class QlctktTrienKhaiReport(BaseReport):
                 "tich_hen": t.tich_hen,
                 "trang_thai_gpon": t.trang_thai_gpon,
                 "cmtasktypename": t.cmtasktypename,
+                "goi_cuoc": t.goi_cuoc,
+                "muc_do_uu_tien": t.muc_do_uu_tien,
                 "is_huy": t.is_huy,
                 "is_duong_day_moi": t.is_duong_day_moi,
                 "is_tich_hen_ok": t.is_tich_hen_ok,
+                "block_qua_han": b_meta["block_qua_han"] if b_meta else None,
+                "tg_ton_tinh": b_meta["tg_ton_tinh"] if b_meta else None,
             })
 
         return {

@@ -230,6 +230,12 @@ function getMetricLabel(metric) {
       return 'Sự Cố HOT';
     case 'qua_han':
       return 'Sự Cố Quá Hạn';
+    case 'ton_nhom_1':
+      return 'Tồn Triển Khai - Nhóm 1';
+    case 'qua_han_block_3h':
+      return 'Quá Hạn Block 3h';
+    case 'qua_han_block_12h':
+      return 'Quá Hạn Block 12h';
     case 'soc_tong':
       return 'Soc Mất Tín Hiệu (Tổng)';
     case 'soc_gt_72h':
@@ -338,6 +344,7 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
     !isQlctkt &&
     (filterInfo?.report === 'tong_hop_su_co' || data?.report === 'tong_hop_su_co')
   );
+  const isBlockOverdueMetric = effectiveMetric === 'qua_han_block_3h' || effectiveMetric === 'qua_han_block_12h';
 
   if (!isOpen || !filterInfo) return null;
 
@@ -364,6 +371,7 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
         'Ngày tạo',
         'Ngày kết thúc thực tế',
         'Số giờ tồn',
+        ...(isBlockOverdueMetric ? ['Block quá hạn', 'TG tồn tính (h)', 'Gói cước', 'Nhóm ưu tiên'] : []),
         'Trạng thái GPON',
         'Tích hẹn',
         'Ghi chú đầu mối',
@@ -385,6 +393,7 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
         t.ngay_tao || '',
         t.ngay_ket_thuc_thuc_te || '',
         t.so_gio_ton ?? '',
+        ...(isBlockOverdueMetric ? [t.block_qua_han ?? '', t.tg_ton_tinh ?? '', t.goi_cuoc || '', t.muc_do_uu_tien || ''] : []),
         t.trang_thai_gpon || '',
         t.tich_hen || '',
         t.ghi_chu_dau_moi || '',
@@ -780,6 +789,16 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
                     <th onClick={() => handleSort('so_gio_ton')} style={{ cursor: 'pointer', whiteSpace: 'nowrap', textAlign: 'right' }}>
                       Số giờ tồn {renderSortIndicator('so_gio_ton')}
                     </th>
+                    {isBlockOverdueMetric && (
+                      <>
+                        <th style={{ whiteSpace: 'nowrap', textAlign: 'right', color: 'var(--danger-dark)' }}>
+                          Block quá hạn
+                        </th>
+                        <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                          TG tồn tính (h)
+                        </th>
+                      </>
+                    )}
                     <th style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>Trạng thái GPON</th>
                     <th style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>Tích hẹn</th>
                     <th style={{ whiteSpace: 'nowrap', textAlign: 'left', minWidth: '160px' }}>Ghi chú đầu mối</th>
@@ -920,6 +939,16 @@ export default function CodinhDrilldownModal({ isOpen, onClose, filterInfo, onSe
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontWeight: 700, color: (t.so_gio_ton || 0) > 0 ? '#ef4444' : 'var(--text-primary)' }}>
                         {t.so_gio_ton !== null && t.so_gio_ton !== undefined ? Number(t.so_gio_ton).toFixed(1) : '--'}
                       </td>
+                      {isBlockOverdueMetric && (
+                        <>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#ef4444' }}>
+                            {t.block_qua_han !== null && t.block_qua_han !== undefined ? t.block_qua_han : '--'}
+                          </td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                            {t.tg_ton_tinh !== null && t.tg_ton_tinh !== undefined ? Number(t.tg_ton_tinh).toFixed(2) : '--'}
+                          </td>
+                        </>
+                      )}
                       <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         <span className={`badge ${t.is_duong_day_moi ? 'badge-purple' : 'badge-neutral'}`} style={{ fontSize: '0.72rem' }}>
                           {t.trang_thai_gpon || '--'}
