@@ -75,7 +75,7 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
       variant: 'purple',
       drilldownMetric: 'tong_vtci',
       sortable: true,
-      tooltip: 'Tổng ĐD - VTCI (30 ngày): đường dây mới tại địa chỉ có VTC',
+      tooltip: 'Tổng ĐD - VTCI (30 ngày): đường dây mới có Gói cước = VCIHGD - VCIHGD',
       headerStyle: {
         ...baseThStyle,
         width: '42px',
@@ -94,7 +94,7 @@ export function buildNghiemThuTheoNgayColumns(activeDate = '', dateColumnsMeta =
       width: '40px',
       drilldownMetric: 'tong_dd_other',
       sortable: true,
-      tooltip: 'Tổng ĐD ngoài VTCI (30 ngày): đường dây mới không phải VTC',
+      tooltip: 'Tổng ĐD ngoài VTCI (30 ngày): đường dây mới không phải Gói cước VCIHGD - VCIHGD',
       headerStyle: {
         ...baseThStyle,
         width: '40px',

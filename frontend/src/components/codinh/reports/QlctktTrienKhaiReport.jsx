@@ -181,7 +181,7 @@ export function buildQlctktColumns(selectedDate) {
         background: 'rgba(139, 92, 246, 0.08)',
         color: '#7c3aed',
       },
-      tooltip: `Triển khai VTCI đường dây mới nghiệm thu trong ngày ${dayStr} (Địa chỉ lắp đặt chứa VTC, Tiến độ = Kết thúc hoặc Cập nhật hồ sơ)`,
+      tooltip: `Triển khai VTCI đường dây mới nghiệm thu trong ngày ${dayStr} (Gói cước = VCIHGD - VCIHGD, Tiến độ = Kết thúc hoặc Cập nhật hồ sơ)`,
     },
     {
       key: 'tk_vtci_thang_n',
@@ -198,7 +198,7 @@ export function buildQlctktColumns(selectedDate) {
         background: 'rgba(139, 92, 246, 0.14)',
         color: '#6d28d9',
       },
-      tooltip: `Triển khai VTCI đường dây mới nghiệm thu trong tháng ${monthStr} (Địa chỉ lắp đặt chứa VTC, Tiến độ = Kết thúc hoặc Cập nhật hồ sơ)`,
+      tooltip: `Triển khai VTCI đường dây mới nghiệm thu trong tháng ${monthStr} (Gói cước = VCIHGD - VCIHGD, Tiến độ = Kết thúc hoặc Cập nhật hồ sơ)`,
     },
     // Nhóm 9 cột "Tồn triển khai"
     {
@@ -346,7 +346,7 @@ export function buildQlctktColumns(selectedDate) {
         background: 'rgba(245, 158, 11, 0.14)',
         color: 'var(--warning-dark)',
       },
-      tooltip: 'Tồn việc có Địa chỉ lắp đặt chứa VTC, Loại yêu cầu = Triển khai và Dịch vụ = FTTH',
+      tooltip: 'Tồn việc có Gói cước = VCIHGD - VCIHGD, Loại yêu cầu = Triển khai và Dịch vụ = FTTH',
     },
     {
       key: 'ton_nhom_1',

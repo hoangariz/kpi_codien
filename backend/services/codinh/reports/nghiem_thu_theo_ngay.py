@@ -65,8 +65,8 @@ class NghiemThuTheoNgayReport(BaseReport):
         Định nghĩa phân loại trong tập Nghiệm thu:
         - cond_nt (PTM): Kết thúc / Cập nhật hồ sơ, loại trừ CSKH
         - cond_dd: Đường dây mới (is_duong_day_moi == True, gồm cả thay đổi địa chỉ nếu đường dây mới)
-        - cond_vtci: Đường dây mới có địa chỉ chứa 'VTC'
-        - cond_dd_other: Đường dây mới KHÔNG chứa 'VTC'
+        - cond_vtci: Đường dây mới có gói cước = 'VCIHGD - VCIHGD'
+        - cond_dd_other: Đường dây mới KHÔNG có gói cước = 'VCIHGD - VCIHGD'
         - cond_ld: Trạng thái GPON = 'đường dây có sẵn' (hoặc not is_duong_day_moi)
         Kiểm tra tổng: cond_vtci + cond_dd_other = cond_dd; cond_dd + cond_ld = cond_nt (PTM)
         """
@@ -78,7 +78,7 @@ class NghiemThuTheoNgayReport(BaseReport):
             TaskQlctkt.is_cskh_2022 == False,
         )
         gpon_lower = func.lower(func.trim(func.coalesce(TaskQlctkt.trang_thai_gpon, "")))
-        is_vtc_expr = func.lower(func.coalesce(TaskQlctkt.dia_chi_lap_dat, "")).like("%vtc%")
+        is_vtc_expr = func.lower(func.trim(func.coalesce(TaskQlctkt.goi_cuoc, ""))) == "vcihgd - vcihgd"
 
         cond_dd = (TaskQlctkt.is_duong_day_moi == True)
         cond_vtci = and_(TaskQlctkt.is_duong_day_moi == True, is_vtc_expr)

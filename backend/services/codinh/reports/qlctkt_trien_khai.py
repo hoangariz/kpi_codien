@@ -342,6 +342,8 @@ class QlctktTrienKhaiReport(BaseReport):
 
         cond_qua_han = _build_qua_han_condition(now_str, cond_ton)
 
+        is_vtci_expr = func.lower(func.trim(func.coalesce(TaskQlctkt.goi_cuoc, ""))) == "vcihgd - vcihgd"
+
         query = db.query(
             TaskQlctkt.nv_key,
             func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Cập nhật hồ sơ", "cập nhật hồ sơ"]), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("cap_nhat_ho_so"),
@@ -349,8 +351,8 @@ class QlctktTrienKhaiReport(BaseReport):
             func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), date_kt_tt_expr == selected_date, TaskQlctkt.is_duong_day_moi == True, TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("dd_nghiem_thu_n"),
             func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), month_kt_tt_expr == selected_month, TaskQlctkt.is_duong_day_moi == True, TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("nghiem_thu_ftth_thang"),
             func.sum(case((and_(date_tao_expr == selected_date, TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("dau_noi_n"),
-            func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), date_kt_tt_expr == selected_date, TaskQlctkt.is_duong_day_moi == True, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("tk_vtci_ngay_n"),
-            func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), month_kt_tt_expr == selected_month, TaskQlctkt.is_duong_day_moi == True, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("tk_vtci_thang_n"),
+            func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), date_kt_tt_expr == selected_date, TaskQlctkt.is_duong_day_moi == True, is_vtci_expr, TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("tk_vtci_ngay_n"),
+            func.sum(case((and_(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), month_kt_tt_expr == selected_month, TaskQlctkt.is_duong_day_moi == True, is_vtci_expr, TaskQlctkt.is_cskh_2022 == False), 1), else_=0)).label("tk_vtci_thang_n"),
             func.sum(case((and_(cond_ton, TaskQlctkt.is_duong_day_moi == True), 1), else_=0)).label("ton_duong_day"),
             func.sum(case((and_(cond_ton, TaskQlctkt.is_duong_day_moi == True, TaskQlctkt.is_tich_hen_ok == True), 1), else_=0)).label("ton_duong_day_th"),
             func.sum(case((and_(cond_ton, or_(TaskQlctkt.is_duong_day_moi == False, TaskQlctkt.is_duong_day_moi == None)), 1), else_=0)).label("ton_ldtb"),
@@ -359,7 +361,7 @@ class QlctktTrienKhaiReport(BaseReport):
             func.sum(case((and_(cond_ton, age_hours_expr >= 24.0, age_hours_expr < 48.0), 1), else_=0)).label("ton_lt2"),
             func.sum(case((and_(cond_ton, age_hours_expr >= 48.0, age_hours_expr < 72.0), 1), else_=0)).label("ton_lt3"),
             func.sum(case((and_(cond_ton, age_hours_expr >= 72.0), 1), else_=0)).label("ton_gt3"),
-            func.sum(case((and_(cond_ton, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth"), 1), else_=0)).label("ton_vtci_ftth"),
+            func.sum(case((and_(cond_ton, is_vtci_expr, func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth"), 1), else_=0)).label("ton_vtci_ftth"),
             func.sum(case((and_(cond_ton, TaskQlctkt.muc_do_uu_tien == "Nhóm 1"), 1), else_=0)).label("ton_nhom_1"),
             func.sum(case((cond_ton, 1), else_=0)).label("tong_ton"),
             func.sum(case((cond_qua_han, 1), else_=0)).label("qua_han"),
@@ -642,6 +644,8 @@ class QlctktTrienKhaiReport(BaseReport):
 
         q = db.query(TaskQlctkt).filter(TaskQlctkt.is_cskh_2022 == False)
 
+        is_vtci_expr = func.lower(func.trim(func.coalesce(TaskQlctkt.goi_cuoc, ""))) == "vcihgd - vcihgd"
+
         # 1. Metric filter
         m_low = (metric or "tong_ton").lower()
         if m_low == "cap_nhat_ho_so":
@@ -655,9 +659,9 @@ class QlctktTrienKhaiReport(BaseReport):
         elif m_low == "dau_noi_n":
             q = q.filter(date_tao_expr == selected_date)
         elif m_low == "tk_vtci_ngay_n":
-            q = q.filter(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), date_kt_tt_expr == selected_date, TaskQlctkt.is_duong_day_moi == True, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"))
+            q = q.filter(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), date_kt_tt_expr == selected_date, TaskQlctkt.is_duong_day_moi == True, is_vtci_expr)
         elif m_low == "tk_vtci_thang_n":
-            q = q.filter(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), month_kt_tt_expr == selected_month, TaskQlctkt.is_duong_day_moi == True, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"))
+            q = q.filter(func.trim(TaskQlctkt.tien_do).in_(["Kết thúc", "kết thúc", "Cập nhật hồ sơ", "cập nhật hồ sơ"]), month_kt_tt_expr == selected_month, TaskQlctkt.is_duong_day_moi == True, is_vtci_expr)
         elif m_low == "ton_duong_day":
             q = q.filter(cond_ton, TaskQlctkt.is_duong_day_moi == True)
         elif m_low == "ton_duong_day_th":
@@ -675,7 +679,7 @@ class QlctktTrienKhaiReport(BaseReport):
         elif m_low == "ton_gt3":
             q = q.filter(cond_ton, age_hours_expr >= 72.0)
         elif m_low == "ton_vtci_ftth":
-            q = q.filter(cond_ton, func.lower(TaskQlctkt.dia_chi_lap_dat).like("%vtc%"), func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth")
+            q = q.filter(cond_ton, is_vtci_expr, func.lower(func.trim(TaskQlctkt.loai_yeu_cau)) == "triển khai", func.lower(func.trim(TaskQlctkt.dich_vu)) == "ftth")
         elif m_low == "ton_nhom_1":
             q = q.filter(cond_ton, TaskQlctkt.muc_do_uu_tien == "Nhóm 1")
         elif m_low in ("qua_han_block_3h", "qua_han_block_12h"):
