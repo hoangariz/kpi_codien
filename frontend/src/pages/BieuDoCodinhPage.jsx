@@ -571,10 +571,10 @@ export default function BieuDoCodinhPage({ onNavigateToCodinh }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              1. Diễn Biến Theo Ngày: Nghiệm Thu (PTM) vs Tồn TK Phát Sinh — {scopeLabel}
+              1. Diễn Biến Theo Ngày: Nghiệm Thu (PTM) vs Tồn TKM Trong Ngày — {scopeLabel}
             </h3>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-              Cột chồng thể hiện cơ cấu Nghiệm thu mỗi ngày (VTCI + Ngoài VTCI + LĐ); đường cam là Tồn TK mới tạo trong ngày đó
+              Cột chồng thể hiện cơ cấu Nghiệm thu mỗi ngày (VTCI + Ngoài VTCI + LĐ); đường cam là tổng Tồn TKM trong ngày (khớp Tổng tồn bên Tổng Hợp TK)
             </div>
           </div>
         </div>
@@ -602,7 +602,53 @@ export default function BieuDoCodinhPage({ onNavigateToCodinh }) {
               <Line
                 type="monotone"
                 dataKey="ton_tk"
-                name="Tồn TK tạo ngày"
+                name="Tồn TKM trong ngày"
+                stroke="#f59e0b"
+                strokeWidth={2.5}
+                dot={{ r: 3, fill: '#f59e0b' }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Chart 1b: Daily Trend theo Đường dây (FTTH) */}
+      <div style={{ ...cardBoxStyle, marginBottom: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              1b. Diễn Biến Theo Ngày: Đường Dây (FTTH) vs Tồn Triển Khai Đường Dây — {scopeLabel}
+            </h3>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              Cột chồng thể hiện ĐD thường (Ngoài VTCI) + ĐD - VTCI; cột Thay đổi địa chỉ lắp đặt; đường cam là Tồn triển khai đường dây (khớp Tổng Hợp TK)
+            </div>
+          </div>
+        </div>
+
+        <div style={{ width: '100%', height: '310px' }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={daily} margin={{ top: 20, right: 12, left: -12, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+              <Tooltip content={<ChartTooltip />} />
+              <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
+              <Bar dataKey="dd_other" name="ĐD thường (Ngoài VTCI)" stackId="dd" fill="#3b82f6" />
+              <Bar dataKey="vtci" name="ĐD - VTCI" stackId="dd" fill="#8b5cf6" radius={[4, 4, 0, 0]}>
+                {daily.length <= 20 && (
+                  <LabelList
+                    dataKey="dd"
+                    position="top"
+                    formatter={(v) => (v > 0 ? fmtNum(v) : '')}
+                    style={{ fontSize: '10px', fontWeight: 700, fill: 'var(--text-primary)' }}
+                  />
+                )}
+              </Bar>
+              <Bar dataKey="dd_thay_doi_dc" name="Thay đổi địa chỉ lắp đặt" stackId="tdc" fill="#10b981" radius={[4, 4, 0, 0]} />
+              <Line
+                type="monotone"
+                dataKey="ton_dd_tk"
+                name="Tồn triển khai đường dây"
                 stroke="#f59e0b"
                 strokeWidth={2.5}
                 dot={{ r: 3, fill: '#f59e0b' }}

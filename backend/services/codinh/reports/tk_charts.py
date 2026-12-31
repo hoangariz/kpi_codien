@@ -1,3 +1,4 @@
+from bisect import bisect_left
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
@@ -174,8 +175,10 @@ def get_tk_charts_data(
             "dd": 0,
             "vtci": 0,
             "dd_other": 0,
+            "dd_thay_doi_dc": 0,
             "ld": 0,
             "ton_tk": 0,
+            "ton_dd_tk": 0,
             "ton_dd": 0,
             "ton_ldtb": 0,
         }
@@ -204,6 +207,7 @@ def get_tk_charts_data(
 
     # 1. Nghiệm thu theo ngày + Cụm/Đội
     cond_nt, cond_dd, cond_vtci, cond_dd_other, cond_ld = NghiemThuTheoNgayReport._build_conditions()
+    cond_tdc = func.lower(func.trim(func.coalesce(TaskQlctkt.loai_yeu_cau, ""))) == "triển khai thay đổi địa chỉ lắp đặt"
     nt_rows = (
         db.query(
             TaskQlctkt.nv_key,
@@ -212,6 +216,7 @@ def get_tk_charts_data(
             func.sum(case((and_(cond_nt, cond_dd), 1), else_=0)).label("dd"),
             func.sum(case((and_(cond_nt, cond_vtci), 1), else_=0)).label("vtci"),
             func.sum(case((and_(cond_nt, cond_dd_other), 1), else_=0)).label("dd_other"),
+            func.sum(case((and_(cond_nt, cond_tdc), 1), else_=0)).label("dd_thay_doi_dc"),
             func.sum(case((and_(cond_nt, cond_ld), 1), else_=0)).label("ld"),
         )
         .filter(cond_nt, date_kt_expr >= norm_start, date_kt_expr <= norm_end)
@@ -247,6 +252,7 @@ def get_tk_charts_data(
             d_bucket["dd"] += dd_v
             d_bucket["vtci"] += vtci_v
             d_bucket["dd_other"] += dd_other_v
+            d_bucket["dd_thay_doi_dc"] += int(row.dd_thay_doi_dc or 0)
             d_bucket["ld"] += ld_v
 
     # 2. Tồn TK theo ngày + Cụm/Đội (both in-range and total current Tồn)
@@ -290,9 +296,63 @@ def get_tk_charts_data(
 
         if in_range and row.d_str in daily_map and _matches_daily_scope(cid, tid):
             d_bucket = daily_map[row.d_str]
-            d_bucket["ton_tk"] += cnt_v
             d_bucket["ton_dd"] += dd_v
             d_bucket["ton_ldtb"] += ldtb_v
+
+    # 2b. Tồn TKM trong ngày & Tồn triển khai đường dây trong ngày (khớp Tổng Hợp TK)
+    is_cur_ton_expr = case((cond_ton, 1), else_=0)
+    is_dd_moi_expr = case((TaskQlctkt.is_duong_day_moi == True, 1), else_=0)
+    hist_ton_rows = (
+        db.query(
+            TaskQlctkt.nv_key,
+            date_tao_expr.label("d_tao"),
+            date_kt_expr.label("d_kt"),
+            is_cur_ton_expr.label("is_cur_ton"),
+            is_dd_moi_expr.label("is_dd_moi"),
+            func.count().label("cnt"),
+        )
+        .filter(
+            TaskQlctkt.is_cskh_2022 == False,
+            TaskQlctkt.is_huy == False,
+            date_tao_expr.isnot(None),
+            date_tao_expr <= norm_end,
+            or_(cond_ton, date_kt_expr > norm_start),
+        )
+        .group_by(TaskQlctkt.nv_key, date_tao_expr, date_kt_expr, is_cur_ton_expr, is_dd_moi_expr)
+        .all()
+    )
+
+    n_days = len(date_list)
+    ton_diff = [0] * (n_days + 1)
+    ton_dd_diff = [0] * (n_days + 1)
+    for row in hist_ton_rows:
+        cid, tid = _resolve_org(row.nv_key)
+        if not _matches_daily_scope(cid, tid):
+            continue
+        cnt_v = int(row.cnt or 0)
+        if cnt_v <= 0:
+            continue
+        start_idx = bisect_left(date_list, row.d_tao) if row.d_tao > norm_start else 0
+        if row.is_cur_ton:
+            end_idx = n_days
+        elif row.d_kt:
+            end_idx = bisect_left(date_list, row.d_kt)
+        else:
+            continue
+        if start_idx < end_idx:
+            ton_diff[start_idx] += cnt_v
+            ton_diff[end_idx] -= cnt_v
+            if row.is_dd_moi:
+                ton_dd_diff[start_idx] += cnt_v
+                ton_dd_diff[end_idx] -= cnt_v
+
+    running_ton = 0
+    running_ton_dd = 0
+    for idx, d_str in enumerate(date_list):
+        running_ton += ton_diff[idx]
+        running_ton_dd += ton_dd_diff[idx]
+        daily_map[d_str]["ton_tk"] = running_ton
+        daily_map[d_str]["ton_dd_tk"] = running_ton_dd
 
     clusters_list = sorted(cluster_map.values(), key=lambda x: x.get("sort_order", 0))
     if other_cluster["ptm"] > 0 or other_cluster["ton_total"] > 0:
